@@ -8,6 +8,7 @@ editable in Word, LibreOffice and Google Docs.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -132,8 +133,32 @@ def _segments(line: dict) -> list[dict]:
     return out
 
 
+def _checkbox(ticked: bool, half_pts: int) -> str:
+    """A Word tick box you can click (a content control): ☐ / ☒."""
+    sym = "\u2612" if ticked else "\u2610"
+    return ('<w:sdt><w:sdtPr><w14:checkbox>'
+            f'<w14:checked w14:val="{1 if ticked else 0}"/>'
+            '<w14:checkedState w14:val="2612" w14:font="MS Gothic"/><w14:uncheckedState w14:val="2610" w14:font="MS Gothic"/>'
+            '</w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:rPr>'
+            '<w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:hint="eastAsia"/>'
+            f'<w:sz w:val="{half_pts}"/><w:szCs w:val="{half_pts}"/></w:rPr><w:t>{sym}</w:t></w:r></w:sdtContent></w:sdt>')
+
+
+def _overlap(a: tuple, b: tuple) -> float:
+    """How much of box a lies inside box b (0..1)."""
+    ax, ay, aw, ah = a[:4]
+    bx, by, bw, bh = b[:4]
+    w = max(0, min(ax + aw, bx + bw) - max(ax, bx))
+    h = max(0, min(ay + ah, by + bh) - max(ay, by))
+    return (w * h) / max(1, aw * ah)
+
+
 def build_docx(result: dict, job_folder: Path, dest: Path, text_override: str | None = None) -> Path:
-    """result: as stored by the engine (width, height, lines, pictures, rules)."""
+    """result: as stored by the engine (width, height, lines, pictures, rules).
+
+    A form comes out as a form you can fill in: each box of the form is a bordered frame you can
+    click into and type, each answer line is a frame sitting on its line, and tick boxes are Word
+    tick boxes. The printed text is placed where it was, and stays editable too."""
     W, H = result["width"], result["height"]
     s = A4_W / W                                   # twips per image pixel
     if H * s > MAX_H:
@@ -143,34 +168,8 @@ def build_docx(result: dict, job_folder: Path, dest: Path, text_override: str | 
     rels: list[str] = []
     media: list[tuple[str, Path]] = []
     T = lambda v: round(v * s)  # noqa: E731
-
-    # ruled lines and tick boxes first (they sit behind the text)
-    for x, y, w, h in result["rules"].get("hlines", []):
-        body.append(f'<w:p><w:pPr>{_frame(T(x), T(y + h / 2) - 20, T(w), 20, True)}'
-                    '<w:pBdr><w:top w:val="single" w:sz="6" w:space="0" w:color="6B7280"/></w:pBdr>'
-                    '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>')
-    for x, y, w, h in result["rules"].get("vlines", []):
-        body.append(f'<w:p><w:pPr>{_frame(T(x + w / 2), T(y), 20, T(h), True)}'
-                    '<w:pBdr><w:left w:val="single" w:sz="6" w:space="0" w:color="6B7280"/></w:pBdr>'
-                    '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>')
-    for x, y, w, h in result["rules"].get("boxes", []):
-        side = '<w:{0} w:val="single" w:sz="6" w:space="0" w:color="374151"/>'
-        bdr = "".join(side.format(k) for k in ("top", "left", "bottom", "right"))
-        body.append(f'<w:p><w:pPr>{_frame(T(x), T(y), T(w), T(h), True)}<w:pBdr>{bdr}</w:pBdr>'
-                    '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>')
-
-    # pictures
-    for n, p in enumerate(result.get("pictures", []), 1):
-        src = job_folder / "pictures" / p["file"]
-        if not src.exists():
-            continue
-        rid = f"rIdImg{n}"
-        target = f"media/image{n}.png"
-        rels.append(f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{target}"/>')
-        media.append((target, src))
-        x, y, w, h = p["box"]
-        body.append(f'<w:p><w:pPr>{_frame(T(x), T(y), T(w), T(h), True)}<w:spacing w:before="0" w:after="0"/></w:pPr>'
-                    f'{_picture(rid, n, p["name"], T(w) * EMU, T(h) * EMU)}</w:p>')
+    rules = result.get("rules", {})
+    BORDER = '<w:{0} w:val="single" w:sz="8" w:space="0" w:color="374151"/>'
 
     # the person's edits: when they kept the same lines, each edited line goes where the original was;
     # otherwise the text flows from the top of the page and the pictures follow it
@@ -182,27 +181,110 @@ def build_docx(result: dict, job_folder: Path, dest: Path, text_override: str | 
         if len(edited) == len(ordered):
             for ln, t in zip(ordered, edited):
                 if t != ln["text"]:
-                    ln["text"], ln["words"] = t, [{"text": t, "low": False}]
+                    ln["text"], ln["words"] = t, [{"text": t, "low": False, "box": ln["box"]}]
+                    ln["edited"] = True
         else:
             flowing = True
 
+    for n, p in enumerate(result.get("pictures", []), 1):
+        src = job_folder / "pictures" / p["file"]
+        if src.exists():
+            rels.append(f'<Relationship Id="rIdImg{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image{n}.png"/>')
+            media.append((f"media/image{n}.png", src))
+
     if not flowing:
+        ticks = [tuple(b) for b in rules.get("boxes", [])]
+        segs = []
         for ln in lines:
-            for seg in _segments(ln):
-                x, y, w, h = seg["box"]
-                em_px = seg["em"]
-                chars = max(1, len(seg["text"]))
-                fit_px = w / (chars * 0.5)                     # Arial averages about half an em a character
-                em_px = min(em_px, fit_px * 1.15) if fit_px > 0 else em_px
-                half_pts = max(9, min(144, round(em_px * s / 10)))   # twips/20 = pt, x2 = half-points
-                runs = [_run(("" if i == 0 else " ") + wd["text"], half_pts, wd["low"]) for i, wd in enumerate(seg["words"])]
-                top = T(y) - round(half_pts * 10 * 0.22)          # the line box starts a little above the letters
-                width = max(T(w) + 200, page_w - T(x) - 60)        # room to the page edge, so nothing wraps
-                body.append(f'<w:p><w:pPr>{_frame(T(x), top, width, round(half_pts * 10 * 1.15))}'
-                            '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
-                            f'{"".join(runs)}</w:p>')
+            if ticks:                                 # "[_]" read off a tick box: the tick box replaces it
+                ws = []
+                for w in ln["words"]:
+                    if "box" in w and any(_overlap(w["box"], t) > 0.3 for t in ticks):
+                        rest = re.sub(r"^[\[\(|_\]\)\s.]+", "", w["text"])   # "[_]Family" -> "Family"
+                        if not any(ch.isalnum() for ch in rest):
+                            continue
+                        w = dict(w, text=rest)
+                    ws.append(w)
+                if not ws:
+                    continue
+                if len(ws) != len(ln["words"]):
+                    ln = dict(ln, words=ws, text=" ".join(w["text"] for w in ws))
+            segs.extend(_segments(ln))
+        sizes = sorted(sg["em"] for sg in segs) or [max(12.0, H / 60)]
+        body_em = sizes[len(sizes) // 2]
+        body_hp = max(16, min(28, round(body_em * s / 10)))    # the size typed answers will have
+
+        def half_pts(seg: dict) -> int:
+            x, y, w, h = seg["box"]
+            em_px = seg["em"]
+            fit_px = w / (max(1, len(seg["text"])) * 0.5)        # Arial averages about half an em a character
+            em_px = min(em_px, fit_px * 1.15) if fit_px > 0 and not seg.get("edited") else em_px
+            return max(9, min(144, round(em_px * s / 10)))      # twips/20 = pt, x2 = half-points
+
+        def runs(seg: dict, hp: int) -> str:
+            return "".join(_run(("" if i == 0 else " ") + wd["text"], hp, wd["low"]) for i, wd in enumerate(seg["words"]))
+
+        used: set[int] = set()
+        # boxes of the form: bordered frames, with whatever was printed in them, ready to type in
+        for cx, cy, cw, ch in rules.get("cells", []):
+            inside = [i for i, sg in enumerate(segs) if i not in used and _overlap(sg["box"], (cx, cy, cw, ch)) > 0.6]
+            used.update(inside)
+            bdr = "".join(BORDER.format(k) for k in ("top", "left", "bottom", "right"))
+            pad = max(60, T(min(cw, ch)) // 8)
+            frame = _frame(T(cx), T(cy), T(cw), T(ch), True)
+            ppr = (f'<w:pPr>{frame}<w:pBdr>{bdr}</w:pBdr><w:spacing w:before="0" w:after="0"/>'
+                   f'<w:ind w:left="{pad}" w:right="{pad}"/></w:pPr>')
+            if inside:
+                for i in sorted(inside, key=lambda i: (segs[i]["box"][1], segs[i]["box"][0])):
+                    body.append(f"<w:p>{ppr}{runs(segs[i], half_pts(segs[i]))}</w:p>")
+            else:
+                body.append(f'<w:p>{ppr}<w:r><w:rPr><w:sz w:val="{body_hp}"/><w:szCs w:val="{body_hp}"/></w:rPr></w:r></w:p>')
+
+        # answer lines: a frame sitting on each line, to type on (with any text already written on it)
+        field_h = round(body_hp * 10 * 1.5)
+        for lx, ly, lw, lh in rules.get("hlines", []):
+            line_y = T(ly + lh / 2)
+            on = [i for i, sg in enumerate(segs) if i not in used
+                  and sg["box"][1] + sg["box"][3] >= ly - 2.2 * body_em and sg["box"][1] + sg["box"][3] <= ly + 0.4 * body_em
+                  and min(sg["box"][0] + sg["box"][2], lx + lw) - max(sg["box"][0], lx) > 0.5 * sg["box"][2]]
+            used.update(on)
+            frame = _frame(T(lx), line_y - field_h, T(lw), field_h, True)
+            ppr = (f'<w:pPr>{frame}<w:pBdr>{BORDER.format("bottom")}</w:pBdr>'
+                   f'<w:spacing w:before="0" w:after="0" w:line="{field_h - 40}" w:lineRule="exact"/><w:ind w:left="40"/></w:pPr>')
+            text = "".join(runs(segs[i], min(half_pts(segs[i]), body_hp + 4)) for i in on)
+            body.append(f'<w:p>{ppr}{text or f"""<w:r><w:rPr><w:sz w:val="{body_hp}"/></w:rPr></w:r>"""}</w:p>')
+        for x, y, w, h in rules.get("vlines", []):
+            body.append(f'<w:p><w:pPr>{_frame(T(x + w / 2), T(y), 20, T(h), True)}'
+                        f'<w:pBdr>{BORDER.format("left")}</w:pBdr>'
+                        '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>')
+
+        # tick boxes you can click
+        for b in ticks:
+            x, y, w, h = b[:4]
+            ticked = bool(b[4]) if len(b) > 4 else False
+            hp = max(16, min(48, round(T(h) / 10 * 1.15)))
+            body.append(f'<w:p><w:pPr>{_frame(T(x) - 20, T(y) - round(hp * 10 * 0.12), T(w) + 120, round(hp * 10 * 1.2))}'
+                        f'<w:spacing w:before="0" w:after="0"/></w:pPr>{_checkbox(ticked, hp)}</w:p>')
+
+        # pictures
+        for n, p in enumerate(result.get("pictures", []), 1):
+            if (job_folder / "pictures" / p["file"]).exists():
+                x, y, w, h = p["box"]
+                body.append(f'<w:p><w:pPr>{_frame(T(x), T(y), T(w), T(h), True)}<w:spacing w:before="0" w:after="0"/></w:pPr>'
+                            f'{_picture(f"rIdImg{n}", n, p["name"], T(w) * EMU, T(h) * EMU)}</w:p>')
+
+        # the rest of the text, each piece where it was
+        for i, seg in enumerate(segs):
+            if i in used:
+                continue
+            x, y, w, h = seg["box"]
+            hp = half_pts(seg)
+            top = T(y) - round(hp * 10 * 0.22)                   # the line box starts a little above the letters
+            width = max(T(w) + 200, page_w - T(x) - 60)           # room to the page edge, so nothing wraps
+            body.append(f'<w:p><w:pPr>{_frame(T(x), top, width, round(hp * 10 * 1.15))}'
+                        '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+                        f'{runs(seg, hp)}</w:p>')
     else:
-        body = []          # no floating lines or pictures: the pictures follow the text
         for t in text_override.splitlines():
             body.append(f'<w:p><w:pPr><w:spacing w:before="0" w:after="120"/></w:pPr>{_run(t, 22, False) if t.strip() else ""}</w:p>')
         for n, p in enumerate(result.get("pictures", []), 1):
@@ -223,7 +305,9 @@ def build_docx(result: dict, job_folder: Path, dest: Path, text_override: str | 
            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-           'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+           'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" '
+           'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+           'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14">'
            f'<w:body>{"".join(body)}<w:p/>{sect}</w:body></w:document>')
     styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
               '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults>'

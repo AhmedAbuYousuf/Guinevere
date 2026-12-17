@@ -189,7 +189,15 @@ const EX = (() => {
   /* ------------------------------------------------------------ events */
   function wire() {
     const page = $("#page-extractor");
-    $("#exDrop").addEventListener("click", async () => apply(await call("ex_pick")));
+    $("#exDrop").addEventListener("click", async () => {
+      const dz = $("#exDrop");
+      if (dz.classList.contains("busy")) return;
+      dzBusy(dz, "Choose images…", "In the window that opened. They're added to the list below.");
+      const r = await call("ex_pick");
+      dzIdle(dz);
+      apply(r);
+      if (r && r.error) toast(r.error, 5000);
+    });
     $("#exLangBtn").addEventListener("click", openLangs);
     $("#exClear").addEventListener("click", async () => apply(await call("ex_clear")));
     $("#exInstall").addEventListener("click", () => {
@@ -310,9 +318,11 @@ const EX = (() => {
 
   wire();
   return {
+    openLangs,
     async show() { if (S.api) apply(await call("ex_state")); },
     onJobs(jobs) {
       const before = new Map(X.jobs.map((j) => [j.id, j.state]));
+      if (jobs.some((j) => !before.has(j.id))) dzIdle($("#exDrop"));     // what was dropped is in the list now
       X.jobs = jobs; renderList();
       jobs.forEach((j) => {
         if (j.state === "done" && before.get(j.id) && before.get(j.id) !== "done" && S.page === "extractor") toast(`${j.name} is ready`, 2600);

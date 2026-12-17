@@ -46,8 +46,9 @@ Reads the text in photos, scans and screenshots, offline, with Tesseract (over 1
 - **Add images:** click or drop them on the page, or paste one with Ctrl+V. They're read one after another.
 - **Open** a result to see what was found (text in wisteria, pictures dashed blue), fix the text, copy it,
   save the pictures (logos, photos, signatures) one by one or as a .zip, and download as:
-  **Word** (each line placed where it was, pictures in place, ruled lines and tick boxes as borders, unsure words
-  underlined with dots), **Searchable PDF** (the image with selectable text), **Text** or **Markdown**.
+  **Word**, a form you can fill in: each box of the form is a bordered box you click into and type, each answer
+  line is a line you type on, tick boxes are Word tick boxes you can click, printed text stays where it was (and
+  editable), pictures stay in place, unsure words are underlined with dots; **Searchable PDF** (the image with selectable text), **Text** or **Markdown**.
   Text edits are used in the Word, Text and Markdown files (if you change the number of lines, the Word file flows
   the text instead of placing it).
 - Saved to `downloads\Extractor`. Results are kept in `data\extractor` (the last 40).
@@ -126,6 +127,21 @@ on the same Wi-Fi. V.A.L speaks LocalSend's own protocol, so it simply shows up 
 - The window asks for updates every 0.4 s only while something is running, every 1.5 s when idle, and every
   5 s while minimised. List rows are updated in place instead of being rebuilt.
 - **Settings > Appearance > Reduce visual effects** turns off blur, glows and animations for slower PCs.
+- **Using the whole PC.** Two downloads run at once (each in its own worker process, 8 connections each);
+  Whisper on the processor uses up to 8 threads (faster-whisper's default is 4); the Extractor reads up to
+  3 images at once, each Tesseract limited to 4 threads so they don't fight over cores. Smaller PCs get less.
+- **Tool checks keep themselves current.** The last check's results are saved in `data\tools\status.json`, so
+  the Tools list is filled in as soon as V.A.L starts. About 8 seconds after start-up V.A.L checks again in the
+  background if the last check is more than 6 hours old (otherwise it only looks, offline, for tools whose installed
+  version changed), and again every 6 hours while it stays open. **Check all** still checks right away.
+- **Whisper on the graphics card.** In Settings > Tools & updates, under Whisper, *Transcribe on* chooses the
+  Processor (the default) or an NVIDIA Graphics card. The first time you pick the graphics card, **Set up**
+  downloads NVIDIA's cuBLAS and cuDNN 9 libraries (about 1.2 GB) into `data\tools\cuda` (nothing on C:, nothing
+  system-wide), then tests the card by transcribing a second of silence. Only the NVIDIA driver must already be
+  installed. Whisper runs in float16 on the card (RTX 50-series cards can't use int8_float16) and int8 on the
+  processor. If the card fails during a transcript (driver, libraries, memory), V.A.L says so in the log and
+  transcribes that file again on the processor. **Remove libraries** deletes the folder and goes back to the
+  processor.
 
 ## Where things go
 
@@ -141,6 +157,8 @@ downloads/               default download folder
 data/                    (or the folder set with: python main.py --data-folder "E:\V.A.L\data")
   settings.json          remembered choices, yt-dlp channel, last-checked time
   tools/bin/             deno, ffmpeg, ffprobe (V.A.L's own copies, used before anything on PATH)
+  tools/tesseract/       Tesseract and its languages, for the Extractor
+  tools/cuda/            NVIDIA's libraries, only if you set up Whisper on the graphics card
   models/whisper/<name>/ downloaded Whisper models
   share/                 this PC's LocalSend certificate (keeps the same identity between runs)
   projects/              projects.json: your boards (and a .bak copy)
@@ -157,7 +175,7 @@ val/modules/downloader/transcribe.py Whisper → .txt / .srt
 val/modules/splitter/engine.py       probe a video (ffprobe), plan and run splits (ffmpeg segment muxer, stream copy)
 val/modules/projects/store.py        Projects: checks and saves the boards document
 val/modules/share/                   LocalSend: protocol.py (identity, devices), discovery.py (multicast + scan), service.py (receive server, sending)
-val/tools/                           tool update checks, Whisper model manager
+val/tools/                           tool update checks, Whisper model manager, gpu.py (graphics card)
 val/app/window.py                    opens the pywebview window
 val/app/api.py                       the Python API the web UI calls (window.pywebview.api.*)
 val/webui/                           the UI, no build step: index.html, app.css + matte.css, app.js,

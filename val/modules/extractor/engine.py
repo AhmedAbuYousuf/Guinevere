@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -27,6 +28,12 @@ LOW_CONF = 55                   # words read with less confidence than this are 
 NOISE_CONF = 30                 # below this a "word" is usually a scribble, stamp or picture read as letters
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _BELOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
+# Images read at once, and the threads each Tesseract may use. 3 × 4 keeps a 6–8 core PC busy
+# without the Tesseracts fighting over cores (each would otherwise try to use all of them).
+_CORES = os.cpu_count() or 4
+PARALLEL = max(1, min(3, _CORES // 4))
+TESS_THREADS = str(max(1, min(4, _CORES // PARALLEL)))
 
 
 class Cancelled(Exception):
@@ -75,9 +82,9 @@ class Extractor:
         self._lock = threading.Lock()
         self._jobs: dict[str, Job] = {}
         self._queue: list[str] = []
-        self._proc: subprocess.Popen | None = None
+        self._procs: dict[str, subprocess.Popen] = {}    # job id -> its running Tesseract
         self._cancel: set[str] = set()
-        self._worker: threading.Thread | None = None
+        self._workers = 0                                # reading threads running now
         self._load()
 
     # ------------------------------------------------------------------ jobs
@@ -137,9 +144,7 @@ class Extractor:
             self._queue.append(jid)
             self._save_meta(job)
             self._prune_locked()
-            if not self._worker or not self._worker.is_alive():
-                self._worker = threading.Thread(target=self._run, daemon=True)
-                self._worker.start()
+            self._start_workers_locked()
         return job.to_dict()
 
     def again(self, jid: str, langs: list[str], auto: bool = True) -> dict:
@@ -155,9 +160,7 @@ class Extractor:
             job.added = time.time()
             self._queue.append(jid)
             self._save_meta(job)
-            if not self._worker or not self._worker.is_alive():
-                self._worker = threading.Thread(target=self._run, daemon=True)
-                self._worker.start()
+            self._start_workers_locked()
             return job.to_dict()
 
     def cancel(self, jid: str) -> None:
@@ -171,8 +174,9 @@ class Extractor:
                 self._save_meta(job)
                 return
             self._cancel.add(jid)
-            if self._proc and self._proc.poll() is None:
-                self._proc.kill()
+            proc = self._procs.get(jid)
+            if proc and proc.poll() is None:
+                proc.kill()
 
     def remove(self, jid: str) -> None:
         self.cancel(jid)
@@ -218,11 +222,19 @@ class Extractor:
         return job, job.folder
 
     # ------------------------------------------------------------------ the reading
+    def _start_workers_locked(self) -> None:
+        """Read up to PARALLEL images at once: Tesseract only keeps a few cores busy on one image."""
+        # Running readers are all busy (they end when the queue is empty), so each queued image
+        # may get a new reader until PARALLEL are running.
+        for _ in range(min(len(self._queue), PARALLEL - self._workers)):
+            self._workers += 1
+            threading.Thread(target=self._run, daemon=True).start()
+
     def _run(self) -> None:
         while True:
             with self._lock:
                 if not self._queue:
-                    self._worker = None
+                    self._workers -= 1
                     return
                 jid = self._queue.pop(0)
                 job = self._jobs.get(jid)
@@ -240,7 +252,7 @@ class Extractor:
                 job.seconds = time.time() - t0
                 with self._lock:
                     self._cancel.discard(job.id)
-                    self._proc = None
+                    self._procs.pop(job.id, None)
                 try:
                     self._save_meta(job)
                 except OSError:
@@ -253,10 +265,11 @@ class Extractor:
 
     def _tess(self, job: Job, args: list[str], timeout: float, on_wait: Callable[[float], None] | None = None) -> subprocess.CompletedProcess:
         exe = self.find_tesseract()
+        env = dict(os.environ, OMP_THREAD_LIMIT=TESS_THREADS)
         proc = subprocess.Popen([str(exe), *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                creationflags=_NO_WINDOW | _BELOW)
+                                creationflags=_NO_WINDOW | _BELOW, env=env)
         with self._lock:
-            self._proc = proc
+            self._procs[job.id] = proc
         t0 = time.time()
         while proc.poll() is None:
             if job.id in self._cancel:
@@ -338,7 +351,9 @@ class Extractor:
         text = lines_to_text(lines)
         import numpy as np
         from val.modules.extractor.layout import detect
-        found = detect(np.asarray(page), [w["box"] for w in words])
+        # "[_]", "[]", "|_|": usually a tick box read as letters, so let the layout finder see the box itself
+        boxy = re.compile(r"^[\[\(|lI]?[_\s.]*[\]\)|lI]?$|^[□☐◻]$")
+        found = detect(np.asarray(page), [w["box"] for w in words if not (len(w["text"]) <= 3 and boxy.match(w["text"]))])
         pics_dir = job.folder / "pictures"
         shutil.rmtree(pics_dir, ignore_errors=True)
         pics_dir.mkdir()
@@ -364,7 +379,7 @@ class Extractor:
         if not words:
             hint = hint or "No text was found. If there is some, check the languages, or try a sharper photo."
         result = {"width": page.width, "height": page.height, "text": text, "lines": lines,
-                  "pictures": pictures, "rules": {k: found[k] for k in ("hlines", "vlines", "boxes")},
+                  "pictures": pictures, "rules": {k: found[k] for k in ("hlines", "vlines", "cells", "boxes")},
                   "low": sum(1 for w in words if w["low"]), "langs": use, "script": script}
         (job.folder / "result.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
         (job.folder / "edited.txt").unlink(missing_ok=True)

@@ -20,7 +20,7 @@ const VIDEO_QUALITIES = [["Best available", "Highest the video has"], ["2160p", 
 const AUDIO_QUALITIES = [["Best", "Highest the video has"], ["320 kbps", "Very high"], ["192 kbps", "High, smaller file"], ["128 kbps", "Smallest"]];
 const VIDEO_FORMATS = [["MP4", "Plays everywhere"], ["MKV", "Keeps every stream as-is"]];
 const AUDIO_FORMATS = [["MP3", "Plays everywhere"], ["M4A", "AAC, good for Apple devices"], ["Opus", "Smallest for its quality"], ["Original", "No conversion"]];
-const TOOL_NAMES = { ytdlp: ["yt-dlp", "Downloads the videos. YouTube changes often break it, so update it regularly."], deno: ["Deno", "JavaScript runtime yt-dlp needs to solve YouTube's challenges."], ffmpeg: ["ffmpeg", "Merges video and audio, converts formats, cuts clips."], whisper: ["Whisper", "faster-whisper. Transcribes speech offline."], tesseract: ["Tesseract", "Reads the text in images for the Extractor. Over 100 languages."] };
+const TOOL_NAMES = { ytdlp: ["yt-dlp", "Downloads the videos. YouTube changes often break it, so update it regularly."], deno: ["Deno", "JavaScript runtime yt-dlp needs to solve YouTube's challenges."], ffmpeg: ["ffmpeg", "Merges video and audio, converts formats, cuts clips."], tesseract: ["Tesseract", "Reads text from photos and scans for the Extractor."], whisper: ["Whisper", "faster-whisper. Transcribes speech offline. Pick the model it uses, and download or delete models, from the menu beside its name."] };
 
 const S = {
   api: null, info: null, url: "",
@@ -370,21 +370,22 @@ function renderQueue(jobs) {
 }
 
 /* ------------------------------------------------------------------ settings */
-const SEC_DEFAULT = { dl: true, tl: true, sh: true, lk: true };
+const SET_SECS = ["gen", "sh", "tl"];
 function renderSections() {
-  const open = Object.assign({}, SEC_DEFAULT, S.settings.settings_open || {});
-  $$("section.coll").forEach((sec) => {
-    const on = !!open[sec.dataset.sec];
-    sec.classList.toggle("open", on);
-    $(".coll-btn", sec).setAttribute("aria-expanded", String(on));
-  });
+  const cur = SET_SECS.includes(S.settings.settings_section) ? S.settings.settings_section : "gen";
+  $$("[data-set-sec]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.setSec === cur ? "page" : false)));
+  $$("[data-set-pane]").forEach((p) => { p.hidden = p.dataset.setPane !== cur; });
   const st = S.settings, tools = Object.values(S.tools || {});
   const updates = tools.filter((t) => t.status === "update_available").length;
   const missing = tools.filter((t) => t.status === "not_installed" || t.status === "error").length;
-  $("#dlSum").textContent = (st.download_dir || "").split(/[\\/]/).filter(Boolean).pop() || "downloads";
-  $("#tlSum").textContent = !tools.length ? "Not checked yet" : missing ? `${missing} need attention` : updates ? `${updates} update${updates > 1 ? "s" : ""} available` : "All up to date";
-  $("#shSum").textContent = (SH.data && SH.data.visible ? "Visible as " : "Hidden · ") + (st.share_alias || "") + (st.share_pin_on ? " · PIN on" : "");
-  $("#lkSum").textContent = st.reduce_effects ? "Effects reduced" : "Full effects";
+  $("#tlSum").textContent = !tools.length ? "Not checked yet" : missing ? `${missing} need${missing > 1 ? "" : "s"} attention`
+    : updates ? `${updates} of ${tools.length} need an update` : `All ${tools.length} up to date`;
+  const badge = $("#tlBadge");
+  badge.hidden = !(updates || missing);
+  badge.classList.toggle("bad", !!missing);
+  badge.textContent = missing ? `${missing} to fix` : `${updates} update${updates > 1 ? "s" : ""}`;
+  $("#shSum").textContent = (st.share_visible_at_start ? "Visible" : "Hidden") + " at start · " + (st.share_pin_on ? "PIN on" : "no PIN");
+  $("#genSum").textContent = `${st.download_dir || "downloads"} · data on ${(st.data_folder || "").slice(0, 2) || "this PC"} · ` + (st.reduce_effects ? "effects reduced" : "full effects");
 }
 
 function renderShareSettings() {
@@ -411,6 +412,7 @@ function renderSettings() {
   $("#dlPath").textContent = st.download_dir || "";
   $("#subSwitch").setAttribute("aria-checked", String(!!st.subfolder_per_module));
   $("#liteSwitch").setAttribute("aria-checked", String(!!st.reduce_effects));
+  $("#dataPath").textContent = st.data_folder || "";
   if (document.activeElement !== $("#subLangs")) $("#subLangs").value = st.sub_langs || "en";
   $("#checkedText").textContent = st.last_checked ? `Last checked ${new Date(st.last_checked).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "Never checked";
   renderTools();
@@ -446,6 +448,10 @@ function renderTools() {
         <button data-channel="stable" aria-pressed="${ch === "stable"}" ${anyBusy ? "disabled" : ""}>Stable</button>
         <button data-channel="nightly" aria-pressed="${ch === "nightly"}" ${anyBusy ? "disabled" : ""}>Nightly</button></div>`;
     }
+    if (key === "tesseract") {
+      const n = ((window.EX && EX._state.langs && EX._state.langs.length ? EX._state.langs : null) || S.settings.extractor_langs || ["eng"]).length;
+      extra = `<button class="mini-select" data-ex-langs="1" title="Opens the Extractor's language list">${n} language${n === 1 ? "" : "s"} · Manage</button>`;
+    }
     if (key === "whisper") {
       const have = S.models.filter((m) => m.downloaded).length;
       const using = S.models.find((m) => m.downloaded && m.name === S.settings.whisper_model);
@@ -467,26 +473,95 @@ function renderTools() {
         </div></div>`;
     }
 
+    const ver = !r ? "Not checked yet"
+      : status === "update_available" ? `New <b>${esc(r.latest)}</b>`
+      : r.installed ? `Version <b>${esc(r.installed)}</b>` : "Not installed";
     const state = act
       ? `<div class="actbox ${act.text === "Waiting to check" ? "waiting" : ""}" role="status" aria-live="polite">
            <div class="txt"><span class="ring" aria-hidden="true"></span><span>${esc(act.text)}</span></div>
            <div class="bar ${act.frac == null ? "busy" : ""}"><i style="--p:${(act.frac || 0).toFixed(3)}"></i></div></div>`
-      : `<div class="vers"><div><small>Installed</small><b title="${esc((r && r.installed) || "")}">${esc((r && r.installed) || "—")}</b></div><div><small>Latest</small><b title="${esc((r && r.latest) || "")}">${esc((r && r.latest) || "—")}</b></div></div>`;
+      : `<div class="ver" title="Installed ${esc((r && r.installed) || "—")} · latest ${esc((r && r.latest) || "—")}">${ver}</div>`;
     const msg = r && r.message ? `<div class="sub">${esc(r.message)}</div>` : "";
     const why = r && !r.can_update && ["update_available", "not_installed"].includes(status) ? `<div class="sub">${esc(r.why_not)}</div>` : "";
-    return `<div class="tool">
-      <div class="tool-ic ${status}">${esc(name[0].toUpperCase())}</div>
+    const wide = key === "whisper";
+    return `<div class="tool${wide ? " wide" : ""}">
       <div class="tool-main">
-        <div class="name-line"><span class="name">${esc(name)}</span><span class="chip ${chip}">${esc(r ? r.status_text : "Not checked")}</span>${extra}</div>
-        <div class="sub">${esc(desc)}</div>${msg}${why}
+        <div class="tool-info">
+          <div class="name-line"><div class="tool-ic ${status}">${esc(name[0].toUpperCase())}</div><span class="name">${esc(name)}</span><span class="chip ${chip}">${esc(r ? r.status_text : "Not checked")}</span>${wide ? extra : ""}</div>
+          <div class="sub desc">${esc(desc)}</div>${msg}${why}
+          ${!wide && extra ? `<div class="tool-extra">${extra}</div>` : ""}
+        </div>
+        <div class="tool-side">${state}<div class="tool-actions">${action}</div></div>
       </div>
-      <div class="tool-state">${state}</div>
-      <div class="tool-actions">${action}</div>
+      ${wide ? gpuPanel() : ""}
     </div>`;
   });
   $("#toolRows").innerHTML = rows.join("");
   $("#checkBtn").disabled = anyBusy;
   renderStatusDot();
+}
+
+/* "Transcribe on": the processor, or the NVIDIA graphics card once its libraries are set up */
+function gpuPanel() {
+  const g = S.gpu || { checking: true };
+  const dev = S.settings.whisper_device === "gpu" ? "gpu" : "cpu";
+  const card = g.card ? `${g.card.name}${g.card.memory ? " · " + g.card.memory : ""}` : "";
+  let light = "ok", text, note, button = "";
+  if (dev === "cpu") {
+    text = "Your processor";
+    note = "Works everywhere. A 1-hour video takes several minutes with the small model.";
+  } else if (g.active) {
+    light = "busy"; text = g.text || "Setting up…";
+    note = `NVIDIA's libraries go in ${g.folder}, nothing on C:. Until they're ready, transcripts run on the processor.`;
+    button = `<button class="btn small red" data-cancel-act="gpu">${ICON.x}Cancel</button>`;
+  } else if (g.checking) {
+    light = "busy"; text = "Looking for the graphics card…"; note = "";
+  } else if (!g.card) {
+    light = "bad"; text = "No NVIDIA graphics card found";
+    note = "Transcripts run on the processor. If you have one, updating the NVIDIA driver usually fixes this.";
+  } else if (g.libs && g.verified) {
+    text = `${card} · ready`;
+    note = "Much faster than the processor. If the graphics card ever fails, V.A.L finishes the job on the processor.";
+    button = `<button class="btn small ghost" data-gpu="remove" title="Delete NVIDIA's libraries (${esc(g.size)}) from ${esc(g.folder)}">Remove libraries</button>`;
+  } else {
+    light = "bad";
+    text = g.libs ? `${card} · couldn't be used yet` : `${card} · needs NVIDIA's libraries first`;
+    note = g.error ? `Last try: ${g.error}` : `NVIDIA's libraries go in ${g.folder}, nothing on C:. Until then, transcripts run on the processor.`;
+    button = `<button class="btn small primary" data-gpu="setup">${g.libs || g.error ? "Try again" : `Set up · ${esc(g.size)}`}</button>`;
+  }
+  const bar = dev === "gpu" && g.active
+    ? `<div class="bar ${g.frac == null ? "busy" : ""}" style="max-width:360px;margin-top:8px"><i style="--p:${(g.frac || 0).toFixed(3)}"></i></div>` : "";
+  return `<div class="gpu-panel">
+    <div class="gp-line">
+      <span class="gp-label">Transcribe on</span>
+      <div class="segment sm" role="radiogroup" aria-label="Transcribe on">
+        <button role="radio" data-device="cpu" aria-checked="${dev === "cpu"}" ${g.active ? "disabled" : ""}>Processor</button>
+        <button role="radio" data-device="gpu" aria-checked="${dev === "gpu"}" ${g.active ? "disabled" : ""}>Graphics card</button>
+      </div>
+      <span class="gp-state" role="status" aria-live="polite"><span class="gp-dot ${light}" aria-hidden="true"></span>${esc(text)}</span>
+      ${button}
+    </div>
+    ${note ? `<div class="gp-note">${esc(note)}</div>` : ""}${bar}${turboTip(dev, g)}
+  </div>`;
+}
+
+/* With the graphics card ready, suggest the turbo model: much more accurate, and still fast there */
+function turboTip(dev, g) {
+  const model = S.settings.whisper_model || "small";
+  if (dev !== "gpu" || !(g.libs && g.verified) || model === "turbo") return "";
+  const have = S.models.some((m) => m.name === "turbo" && m.downloaded);
+  const dl = S.modelDl || {};
+  const busy = dl.active && dl.name === "turbo";
+  const pct = Math.round((dl.frac || 0) * 100);
+  const text = busy ? `Downloading the turbo model… ${pct}%`
+    : dl.error && dl.name === "turbo" ? `The turbo download failed: ${dl.error}`
+    : `Transcripts use the ${model} model. On the graphics card, turbo is much more accurate and still faster than ${model} on the processor.`;
+  const otherDl = dl.active && !busy;
+  return `<div class="gp-tip">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg>
+      <span role="status" aria-live="polite">${esc(text)}</span>
+      ${busy ? "" : `<button class="btn small" data-turbo="${have ? "use" : "get"}" ${otherDl ? "disabled" : ""}>${have ? "Use turbo" : "Download and use turbo · 1.6 GB"}</button>`}
+    </div>${busy ? `<div class="bar" style="max-width:360px;margin-top:8px"><i style="--p:${(pct / 100).toFixed(3)}"></i></div>` : ""}`;
 }
 
 function modelAction(m, anyBusy) {
@@ -511,6 +586,10 @@ function renderStatusDot() {
   const bad = rs.filter((r) => !works(r));
   const sum = !rs.length ? "Not checked" : bad.length ? `${bad.length} need${bad.length === 1 ? "s" : ""} attention` : "All up to date";
   $("#toolsSum").textContent = sum;
+  $("#toolsSumDot").className = "tl-dot" + (!rs.length ? " idle" : bad.length ? " bad" : "");
+  const open = !!S.settings.sidebar_tools_open;
+  $("#toolsToggle").setAttribute("aria-expanded", String(open));
+  $("#sideTools").hidden = !open;
   const short = (v) => String(v || "").split(/[\s-]/)[0].slice(0, 14);
   $("#sideTools").innerHTML = rs.length ? rs.map((r) => {
     const ok = works(r);
@@ -547,7 +626,8 @@ function isBusy(res) {
     || splits.some((j) => j.state === "queued" || j.state === "running")
     || Object.keys(res.activity || {}).length > 0 || !!(res.model_dl && res.model_dl.active)
     || !!(res.share && (res.share.busy || res.share.ask || res.share.searching || res.share.starting))
-    || (res.extractor || []).some((j) => ["queued", "preparing", "reading"].includes(j.state));
+    || (res.extractor || []).some((j) => ["queued", "preparing", "reading"].includes(j.state))
+    || !!S.dropWait;
 }
 function schedulePoll(ms) {
   clearTimeout(POLL.timer);
@@ -575,15 +655,21 @@ async function poll() {
   if (res.dropped) handleVideoResult(res.dropped);
   if (res.project_files && res.project_files.length && window.PJ) PJ.addFiles(res.project_files);
   if (res.extractor && window.EX) EX.onJobs(res.extractor);
+  if (res.extractor_errors && res.extractor_errors.length) { dzIdle($("#exDrop")); toast(res.extractor_errors.join(" "), 6000); }
   if (res.log.length) {
     res.log.forEach((l) => console.log(`[V.A.L ${l.time}] ${l.text}`));   // visible with python main.py --debug
     S.logSeq = res.log[res.log.length - 1].seq;
   }
-  const act = JSON.stringify([res.activity || {}, res.model_dl || {}]);
+  if (res.last_checked !== undefined && res.last_checked !== S.settings.last_checked) {
+    S.settings.last_checked = res.last_checked;          // a background check finished
+    const el = $("#checkedText");
+    if (el) el.textContent = res.last_checked ? `Last checked ${new Date(res.last_checked).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "Never checked";
+  }
+  const act = JSON.stringify([res.activity || {}, res.model_dl || {}, res.gpu || {}]);
   const toolsJson = JSON.stringify(res.tools || {});
   if (act !== S.lastAct || toolsJson !== S.lastTools) {
     S.lastAct = act; S.lastTools = toolsJson;
-    S.activity = res.activity || {}; S.modelDl = res.model_dl || {};
+    S.activity = res.activity || {}; S.modelDl = res.model_dl || {}; if (res.gpu) S.gpu = res.gpu;
     if (res.tools) S.tools = res.tools;
     if (!$("#page-settings").hidden) renderTools(); else renderStatusDot();
   }
@@ -613,6 +699,11 @@ function wire() {
   $$(".nav-item[data-page]").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.page)));
   $$(".share-vis").forEach((b) => b.addEventListener("click", toggleVisible));
   $("#sideTools").addEventListener("click", (e) => { if (e.target.closest("[data-goto]")) navigate("settings"); });
+  $("#toolsToggle").addEventListener("click", () => {
+    S.settings.sidebar_tools_open = !S.settings.sidebar_tools_open;
+    renderStatusDot();
+    call("set_setting", "sidebar_tools_open", S.settings.sidebar_tools_open);
+  });
   $("#railTools").addEventListener("click", () => navigate("settings"));
   const side = (collapsed) => {
     document.body.classList.toggle("side-collapsed", collapsed);
@@ -699,6 +790,7 @@ function wire() {
     if (p) { const r = await call("set_setting", "download_dir", p); if (r.ok) { S.settings = r.settings; renderSettings(); toast("Download folder changed"); } }
   });
   $("#openDlBtn").addEventListener("click", () => call("open_folder", "downloads"));
+  $("#dlPathBox").addEventListener("click", () => $("#browseBtn").click());
   $("#liteSwitch").addEventListener("click", async () => {
     const on = !S.settings.reduce_effects;
     document.body.classList.toggle("lite", on);          // instant; saved below
@@ -715,14 +807,15 @@ function wire() {
     if (r.ok) { S.settings = r.settings; toast("Subtitle languages saved"); }
   });
   $("#checkBtn").addEventListener("click", checkTools);
-  $$("[data-sec-toggle]").forEach((b) => b.addEventListener("click", () => {
-    const key = b.dataset.secToggle;
-    const open = Object.assign({}, SEC_DEFAULT, S.settings.settings_open || {});
-    open[key] = !open[key];
-    S.settings.settings_open = open;
+  $$("[data-set-sec]").forEach((b) => b.addEventListener("click", () => {
+    if (S.settings.settings_section === b.dataset.setSec) return;
+    S.settings.settings_section = b.dataset.setSec;
+    S.modelsOpen = false;
     renderSections();
-    call("set_setting", "settings_open", open);
+    if (b.dataset.setSec === "tl") renderTools();
+    call("set_setting", "settings_section", b.dataset.setSec);
   }));
+  $("#openDataBtn").addEventListener("click", () => call("open_folder", "data"));
   const saveShare = async (key, value, msg) => {
     const r = await call("set_setting", key, value);
     if (r.ok) { S.settings = r.settings; renderSettings(); if (msg) toast(msg); }
@@ -743,7 +836,54 @@ function wire() {
     if (b.id === "modelsBtn") { S.modelsOpen = !S.modelsOpen; renderTools(); return; }
     if (b.dataset.cancelAct) {
       b.disabled = true;
-      await call(b.dataset.cancelAct === "model" ? "cancel_model" : "cancel_update");
+      await call({ model: "cancel_model", gpu: "gpu_cancel" }[b.dataset.cancelAct] || "cancel_update");
+      return;
+    }
+    if (b.dataset.exLangs) { navigate("extractor"); setTimeout(() => EX.openLangs && EX.openLangs(), 60); return; }
+    if (b.dataset.device) {
+      if (b.dataset.device === S.settings.whisper_device) return;
+      S.settings.whisper_device = b.dataset.device; renderTools();
+      const r = await call("set_setting", "whisper_device", b.dataset.device);
+      if (r.ok && r.settings) S.settings = r.settings;
+      renderTools();
+      return;
+    }
+    if (b.dataset.turbo) {
+      if (b.dataset.turbo === "get") {
+        S.modelDl = { name: "turbo", frac: 0, active: true, error: "" };
+        renderTools();
+        const r = await call("download_model", "turbo");
+        S.models = r.models || S.models;
+        if (r.settings) S.settings = r.settings;
+        S.modelDl = r.ok || r.cancelled ? {} : { name: "turbo", active: false, error: r.error || "Download failed" };
+        S.lastAct = "";
+        if (!r.ok) { if (r.cancelled) toast("Download cancelled"); renderTools(); return; }
+      }
+      const r2 = await call("set_setting", "whisper_model", "turbo");
+      if (r2.ok && r2.settings) S.settings = r2.settings;
+      toast("Transcripts now use the turbo model", 3000);
+      renderTools();
+      return;
+    }
+    if (b.dataset.gpu === "setup") {
+      S.gpu = Object.assign({}, S.gpu, { active: true, text: "Starting…", error: "" });
+      renderTools();
+      const r = await call("gpu_setup");
+      if (r.settings) S.settings = r.settings;
+      if (r.gpu) S.gpu = r.gpu;
+      S.lastAct = "";
+      if (r.ok) toast("The graphics card is ready for transcripts", 4000);
+      else toast(r.cancelled ? "Setup cancelled" : (r.error || "Setup failed"), r.cancelled ? 2600 : 6000);
+      renderTools();
+      return;
+    }
+    if (b.dataset.gpu === "remove") {
+      if (!confirm(`Delete NVIDIA's libraries (${S.gpu.size}) from ${S.gpu.folder}? Transcripts go back to the processor.`)) return;
+      const r = await call("gpu_remove");
+      if (r.settings) S.settings = r.settings;
+      if (r.gpu) S.gpu = r.gpu;
+      if (!r.ok) toast(r.error || "Couldn't remove them");
+      renderTools();
       return;
     }
     if (b.dataset.channel) {
@@ -800,7 +940,39 @@ function fmtSize(b) { return b >= 1073741824 ? `${(b / 1073741824).toFixed(2)} G
 function dirOf(p) { const i = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/")); return i > 0 ? p.slice(0, i) : p; }
 function stemOf(n) { const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; }
 
+/* ---------- drop areas: show that a file is being opened, from the moment it's dropped or chosen ---------- */
+const DZ_SPIN = '<svg class="dz-spin" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(183,156,240,0.25)" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#B79CF0" stroke-width="2.5" stroke-linecap="round"/></svg>';
+function dzBusy(el, title, sub, maxMs = 120000) {
+  if (!el) return;
+  if (el._idle === undefined) el._idle = el.innerHTML;
+  el.classList.add("busy");
+  el.setAttribute("aria-busy", "true");
+  el.innerHTML = `${DZ_SPIN}<span class="dz-title" role="status">${esc(title)}</span><span class="dz-sub">${esc(sub)}</span><span class="dz-bar" aria-hidden="true"><i></i></span>`;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => dzIdle(el), maxMs);
+  S.dropWait = true;
+  schedulePoll(0);
+}
+function dzIdle(el) {
+  if (!el || el._idle === undefined || !el.classList.contains("busy")) return;
+  clearTimeout(el._timer);
+  el.classList.remove("busy");
+  el.removeAttribute("aria-busy");
+  el.innerHTML = el._idle;
+  S.dropWait = $$(".dropzone.busy").length > 0;
+}
+const dropNames = (e) => [...((e.dataTransfer && e.dataTransfer.files) || [])].map((f) => f.name);
+const fileWord = (names, one, many) => (names.length === 1 ? `${one} ${names[0]}` : `${many.replace("N", names.length)}`);
+document.addEventListener("drop", (e) => {
+  const names = dropNames(e);
+  if (!names.length || !S.page) return;
+  if (S.page === "splitter") dzBusy($("#dropzone"), `Opening ${names[0]}…`, "Reading the video's length, size and frames");
+  else if (S.page === "extractor") dzBusy($("#exDrop"), `Adding ${fileWord(names, "", "N images").trim()}…`, "Copying it in and getting it ready to read", 30000);
+  else if (S.page === "share") dzBusy($("#shDrop"), `Adding ${fileWord(names, "", "N files").trim()}…`, "Getting the list ready to send", 30000);
+});
+
 function handleVideoResult(res) {
+  dzIdle($("#dropzone"));
   showError($("#splitError"), "");
   if (!res) return;
   if (!res.ok) { if (!res.cancelled) { navigate("splitter"); showError($("#splitError"), res.error || "Couldn't open that file."); } return; }
@@ -1052,7 +1224,13 @@ function renderSplits(jobs) {
 }
 
 function wireSplitter() {
-  $("#dropzone").addEventListener("click", async () => handleVideoResult(await call("choose_video")));
+  $("#dropzone").addEventListener("click", async () => {
+    const dz = $("#dropzone");
+    if (dz.classList.contains("busy")) return;
+    dzBusy(dz, "Choose a video…", "In the window that opened. V.A.L then reads its details.");
+    handleVideoResult(await call("choose_video"));
+    dzIdle(dz);
+  });
   $("#clearSplits").addEventListener("click", async () => { await call("clear_split_finished"); poll(); });
   $("#splits").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -1202,6 +1380,9 @@ function onShare(d) {
   renderAsk(d.ask);
   const live = (d.transfers || []).some((t) => ["waiting", "sending", "receiving"].includes(t.state));
   $$(".share-badge").forEach((el) => (el.hidden = !(live || d.ask)));
+  const itemsKey = JSON.stringify((d.items || []).map((i) => i.path || i.name));
+  if (SH.itemsKey !== undefined && itemsKey !== SH.itemsKey) dzIdle($("#shDrop"));
+  SH.itemsKey = itemsKey;
   renderSideVis(d);
   const pinRow = (d.transfers || []).find((t) => t.need_pin);
   if (pinRow && SH.pinFor !== pinRow.id && $("#shPinOverlay").hidden) openPin(pinRow);
@@ -1351,7 +1532,13 @@ function wireShare() {
     if (!r.ok) toast(r.error || "Couldn't change that", 5000);
     schedulePoll(0);
   });
-  $("#shDrop").addEventListener("click", async () => applyState(await call("share_choose_files")));
+  $("#shDrop").addEventListener("click", async () => {
+    const dz = $("#shDrop");
+    if (dz.classList.contains("busy")) return;
+    dzBusy(dz, "Choose files…", "In the window that opened");
+    applyState(await call("share_choose_files"));
+    dzIdle(dz);
+  });
   $("#shFolder").addEventListener("click", async () => applyState(await call("share_choose_folder")));
   $("#shClearItems").addEventListener("click", async () => applyState(await call("share_clear_items")));
   $("#shItems").addEventListener("click", async (e) => {
@@ -1450,6 +1637,7 @@ async function start() {
   S.api = window.pywebview.api;
   const init = await call("init");
   S.settings = init.settings || {};
+  if (init.gpu) S.gpu = init.gpu;
   document.body.classList.toggle("lite", !!S.settings.reduce_effects);
   document.body.classList.toggle("side-collapsed", !!S.settings.sidebar_collapsed);
   $("#headDevice").textContent = S.settings.share_alias || "";

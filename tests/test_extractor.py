@@ -141,3 +141,29 @@ def test_api_languages_and_state(tmp_path, monkeypatch):
     assert st["langs"] == ["eng", "ben"] and st["auto"] is False and st["lang_names"][1].startswith("Bangla")
     assert "extractor" in api.poll(0)
     assert not api.ex_result("nope")["ok"]
+
+
+def test_a_table_of_boxes_is_form_fields_not_a_picture():
+    img = np.full((600, 800, 3), 255, np.uint8)
+    img[40:120, 40:120] = (30, 110, 70)                      # a solid logo right next to the table
+    for y in (150, 200, 250):                                 # a 2 x 2 table of boxes
+        img[y:y + 2, 130:700] = 30
+    for x in (130, 330, 698):
+        img[150:252, x:x + 2] = 30
+    img[400:402, 100:600] = 30                                 # an answer line
+    found = layout.detect(img, [(140, 165, 80, 20)])           # a label inside the first box
+    assert len(found["cells"]) == 4
+    assert len(found["pictures"]) == 1 and found["pictures"][0][0] < 130     # only the logo is a picture
+    assert len(found["hlines"]) == 1
+
+
+def test_word_file_has_fields_to_type_in(tmp_path):
+    r = _result(tmp_path)
+    r["rules"]["cells"] = [(30, 90, 520, 40)]
+    r["rules"]["boxes"] = [(100, 400, 20, 20, True)]
+    out = export.build_docx(r, tmp_path, tmp_path / "f")
+    with zipfile.ZipFile(out) as z:
+        doc = z.read("word/document.xml").decode()
+    minidom.parseString(doc)
+    assert "<w14:checkbox>" in doc and 'w14:val="1"' in doc and "☒" in doc     # a ticked Word tick box
+    assert doc.count('<w:bottom w:val="single"') >= 2           # the box and the answer line

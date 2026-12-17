@@ -263,7 +263,7 @@ def test_transcribe_job_with_fake_model(monkeypatch, tmp_path):
     class FakeModel:
         def transcribe(self, path, language=None, vad_filter=True):
             return iter([Seg(0, 5, " hi "), Seg(5, 10, "there")]), types.SimpleNamespace(duration=10)
-    monkeypatch.setattr(transcribe, "_load", lambda name: FakeModel())
+    monkeypatch.setattr(transcribe, "_load", lambda name, device="cpu": FakeModel())
     job = engine.Job(url="u", title="t", options=opts(tmp_path, transcribe=True))
     job.files = [str(media)]
     fracs = []

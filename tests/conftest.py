@@ -13,6 +13,7 @@ def _downloads_in_process(monkeypatch):
 def _no_share_autostart(monkeypatch):
     """Never open network ports just because an Api was created."""
     monkeypatch.setattr(api_mod.Api, "AUTO_START_SHARE", False)
+    monkeypatch.setattr(api_mod.Api, "AUTO_CHECK", False)
 
 
 @pytest.fixture(autouse=True)

@@ -15,6 +15,8 @@ import queue
 import subprocess
 import sys
 import threading
+import time
+import json
 from collections import deque
 from datetime import datetime
 from pathlib import Path
@@ -33,7 +35,7 @@ from val.modules.downloader.transcribe import transcribe_job
 from val.app.workers import DownloadWorker
 from val.modules.splitter import engine as splitter
 from val.modules.splitter.engine import SplitJob, SplitState
-from val.tools import whisper_models
+from val.tools import gpu, whisper_models
 from val.tools.components import INSTALLING, Status, UpdateCancelled, default_components
 
 FINISHED = (JobState.DONE, JobState.FAILED, JobState.CANCELLED)
@@ -60,10 +62,16 @@ def open_path(path: Path) -> None:
 class Api:
     # Downloads run in a separate worker process in the real app (see val/app/workers.py).
     # Tests switch this off so they can fake yt-dlp inside the test process.
+    PARALLEL_DOWNLOADS = 2
     PROCESS_DOWNLOADS = True
     # Share (LocalSend) starts with the app when "Visible on the network when V.A.L starts" is on.
     # Tests switch this off so they never open network ports by accident.
     AUTO_START_SHARE = True
+    # Tools are checked in the background: shortly after start-up when the last check is older than
+    # this, and again every this-many hours while V.A.L stays open. In between, the saved results show.
+    AUTO_CHECK_HOURS = 6
+    AUTO_CHECK = True              # tests switch this off: no network at start-up
+    AUTO_CHECK_DELAY = 8           # seconds after start, so the window and warm-up come first
 
     def __init__(self, settings: Settings | None = None):
         self._settings = settings or Settings()
@@ -74,10 +82,12 @@ class Api:
         self._log: deque = deque(maxlen=400)
         self._log_seq = 0
         self._lock = threading.Lock()
-        self._tool_results: dict[str, dict] = {}
+        self._tool_results: dict[str, dict] = self._load_tool_results()   # last check's results, kept on disk
         self._activity: dict[str, dict] = {}   # tool key -> {text, frac} while it's being checked/updated
         self._model_dl: dict = {}               # {name, frac, active, error} for the Whisper model being downloaded
         self._model_cancel = threading.Event()
+        self._gpu_job: dict = {}                # {active, text, frac, error} while NVIDIA's libraries are set up
+        self._gpu_cancel = threading.Event()
         self._tool_cancel = threading.Event()
         self._infos: dict[str, engine.LinkInfo] = {}
         self._window = None
@@ -86,7 +96,10 @@ class Api:
         self._split_order: list[int] = []
         self._split_work: queue.Queue = queue.Queue()
         self._dropped: dict | None = None
-        self._downloads = DownloadWorker(self._say, use_process=self.PROCESS_DOWNLOADS)
+        # Two downloads at once, each in its own worker process.
+        self._download_pool = [DownloadWorker(self._say, use_process=self.PROCESS_DOWNLOADS)
+                               for _ in range(self.PARALLEL_DOWNLOADS)]
+        self._downloads = self._download_pool[0]
         self._page = "downloader"
         self._share = ShareService(self._settings, app_home() / "share",
                                    lambda: download_dir(self._settings, "LocalSend"), self._say)
@@ -97,7 +110,11 @@ class Api:
         self._project_files: list[str] = []     # files dropped on the Projects page, for a task's attachments
         if self.AUTO_START_SHARE and self._settings.get("share_visible_at_start", True):
             threading.Thread(target=self._share.start, daemon=True).start()
-        threading.Thread(target=self._worker, daemon=True).start()
+        threading.Thread(target=gpu.find_gpu, daemon=True).start()   # asks the driver once, off the UI thread
+        if self.AUTO_CHECK:
+            threading.Thread(target=self._auto_check_loop, daemon=True).start()
+        for w in self._download_pool:
+            threading.Thread(target=self._worker, args=(w,), daemon=True).start()
         threading.Thread(target=self._split_worker, daemon=True).start()
         if self.PROCESS_DOWNLOADS:
             threading.Thread(target=self._warm_up, daemon=True).start()
@@ -187,24 +204,30 @@ class Api:
                 "share_trusted": len(s.get("share_trusted") or {}),
                 "share_folder": str(download_dir(s, "LocalSend")),
                 "downloader": s.get("downloader_ui") or {}, "settings_open": s.get("settings_open") or {},
-                "sidebar_collapsed": bool(s.get("sidebar_collapsed", False)),
+                "sidebar_collapsed": bool(s.get("sidebar_collapsed", False)), "sidebar_tools_open": bool(s.get("sidebar_tools_open", False)),
+                "whisper_device": "gpu" if s.get("whisper_device") == "gpu" else "cpu",
+                "settings_section": s.get("settings_section") if s.get("settings_section") in ("gen", "sh", "tl") else "gen", "data_folder": str(app_home()),
                 "extractor_langs": s.get("extractor_langs") or ["eng"], "extractor_auto": s.get("extractor_auto", True) is not False, "last_page": s.get("last_page") or "projects"}
 
     # ------------------------------------------------------------------ start-up
     def init(self) -> dict:
-        return {"settings": self._settings_dict(), "models": self.models(), "tools": self._tool_results}
+        return {"settings": self._settings_dict(), "models": self.models(), "tools": self._tool_results,
+                "gpu": self.gpu_status()}
 
     # ------------------------------------------------------------------ settings
     def set_setting(self, key: str, value) -> dict:
         allowed = {"download_dir", "subfolder_per_module", "ytdlp_channel", "sub_langs", "whisper_model",
                    "downloader_ui", "reduce_effects", "share_alias", "share_visible_at_start", "share_pin_on",
-                   "share_pin", "share_auto_accept", "settings_open", "sidebar_collapsed", "last_page", "extractor_langs", "extractor_auto"}
+                   "share_pin", "share_auto_accept", "settings_open", "sidebar_collapsed", "last_page", "extractor_langs", "extractor_auto",
+                   "sidebar_tools_open", "whisper_device", "settings_section"}
         if key not in allowed:
             return {"ok": False, "error": f"Unknown setting {key}"}
         if key == "share_alias":
             value = " ".join(str(value or "").split())[:40]
             if not value:
                 return {"ok": False, "error": "Give this PC a name."}
+        if key == "whisper_device":
+            value = "gpu" if value == "gpu" else "cpu"
         if key == "share_pin":
             value = str(value or "").strip()
             if not (4 <= len(value) <= 12 and value.isdigit()):
@@ -230,7 +253,10 @@ class Api:
         return path
 
     def open_folder(self, which: str = "downloads") -> None:
-        open_path(models_dir() if which == "models" else download_dir(self._settings, "Downloader"))
+        if which == "data":
+            open_path(app_home())
+        else:
+            open_path(models_dir() if which == "models" else download_dir(self._settings, "Downloader"))
 
     def read_clipboard(self) -> str:
         try:
@@ -297,6 +323,7 @@ class Api:
             whole_playlist=whole, playlist_items=items,
             transcribe=bool(req.get("transcribe")),
             whisper_model=self._settings.get("whisper_model", "small"),
+            whisper_device="gpu" if self._settings.get("whisper_device") == "gpu" else "cpu",
             file_name=self._download_name(req.get("name"), info))
         if o.transcribe and not whisper_models.is_downloaded(o.whisper_model):
             return {"ok": False, "error": f"The Whisper '{o.whisper_model}' model isn't downloaded. "
@@ -326,20 +353,21 @@ class Api:
         keep = {k: req.get(k) for k in ("mode", "quality", "format", "subs", "meta", "transcribe")}
         self._settings.set("downloader_ui", keep)
 
-    def _worker(self) -> None:
+    def _worker(self, downloads: DownloadWorker) -> None:
         while True:
             job = self._work.get()
             if job.cancelled:
                 job.state, job.detail = JobState.CANCELLED, "Cancelled"
                 continue
-            self._downloads.run(job)
+            downloads.run(job)
             self._say(f"{job.state.value}: {job.title}" + (f" — {job.detail}" if job.detail else ""))
 
     def cancel(self, job_id: int) -> None:
         job = self._jobs.get(int(job_id))
         if job and job.state not in FINISHED:
             job.cancel()
-            self._downloads.cancel(job.id)
+            for w in self._download_pool:
+                w.cancel(job.id)
             if job.state == JobState.QUEUED:
                 job.state, job.detail = JobState.CANCELLED, "Cancelled"
 
@@ -362,9 +390,10 @@ class Api:
             splits = [self._splits[j].snapshot() for j in reversed(self._split_order)]
             dropped, self._dropped = self._dropped, None
             project_files, self._project_files = self._project_files, []
-        return {"jobs": jobs, "log": log, "tools": self._tool_results, "busy_tool": self._busy_tool,
+        return {"jobs": jobs, "log": log, "tools": self._tool_results, "last_checked": self._settings.get("last_checked"), "busy_tool": self._busy_tool,
                 "activity": activity, "model_dl": dict(self._model_dl), "splits": splits, "dropped": dropped, "project_files": project_files,
-                "share": self.share_state(), "extractor": self._extractor.jobs()}
+                "share": self.share_state(), "extractor": self._extractor.jobs(), "extractor_errors": self._pop_ex_errors(),
+                "gpu": self.gpu_status()}
 
     # ------------------------------------------------------------------ tools & updates
     def _result_dict(self, key: str, res) -> dict:
@@ -376,12 +405,71 @@ class Api:
                 "message": " ".join(x for x in (res.installed.note, res.message) if x),
                 "can_update": ok, "why_not": why}
 
-    def check_tools(self) -> dict:
+    # ------------------------------------------------------------------ saved results + background checks
+    @staticmethod
+    def _tool_status_file() -> Path:
+        return app_home() / "tools" / "status.json"
+
+    def _load_tool_results(self) -> dict[str, dict]:
+        """The last check's results, so the Tools list isn't empty after a restart."""
+        try:
+            data = json.loads(self._tool_status_file().read_text(encoding="utf-8"))
+            res = data.get("results", {})
+            return {k: v for k, v in res.items() if k in self._components and isinstance(v, dict)}
+        except (OSError, ValueError, AttributeError):
+            return {}
+
+    def _save_tool_results(self) -> None:
+        f = self._tool_status_file()
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"checked": self._settings.get("last_checked"), "results": self._tool_results},
+                                      indent=1), encoding="utf-8")
+            os.replace(tmp, f)
+        except OSError:
+            pass
+
+    def _hours_since_check(self) -> float:
+        last = self._settings.get("last_checked")
+        try:
+            return (datetime.now() - datetime.fromisoformat(last)).total_seconds() / 3600
+        except (TypeError, ValueError):
+            return float("inf")
+
+    def _refresh_installed(self) -> None:
+        """No network: if a tool's installed version changed since the saved check (updated outside
+        V.A.L, or deleted), check that one tool again so the list doesn't show stale versions."""
+        for key, comp in self._components.items():
+            saved = self._tool_results.get(key)
+            try:
+                now = comp.installed().version
+            except Exception:  # noqa: BLE001
+                now = None
+            if saved is None or saved.get("installed") != now:
+                try:
+                    self.check_one(key)
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def _auto_check_loop(self) -> None:
+        time.sleep(self.AUTO_CHECK_DELAY)
+        while True:
+            try:
+                if not self._tool_results or self._hours_since_check() >= self.AUTO_CHECK_HOURS:
+                    self.check_tools(background=True)
+                else:
+                    self._refresh_installed()
+            except Exception as e:  # noqa: BLE001 - never let the background thread die
+                self._say(f"Background tool check failed: {e}")
+            time.sleep(30 * 60)          # look again every half hour; checks only when 6 hours have passed
+
+    def check_tools(self, background: bool = False) -> dict:
         if self._busy_tool:
             return {"ok": False, "error": "Busy with another update."}
         self._busy_tool = True
         try:
-            self._say("Checking for updates…")
+            self._say("Checking for updates in the background…" if background else "Checking for updates…")
             for key in self._components:
                 self._act(key, "Waiting to check", 0.0)
             for key, comp in self._components.items():
@@ -391,6 +479,7 @@ class Api:
                 finally:
                     self._act(key)
             self._settings.set("last_checked", datetime.now().isoformat(timespec="minutes"))
+            self._save_tool_results()
             n = sum(1 for r in self._tool_results.values() if r["status"] == "update_available")
             self._say(f"{n} update{'s' if n != 1 else ''} available." if n else "Everything is up to date.")
             return {"ok": True, "tools": self._tool_results, "settings": self._settings_dict()}
@@ -424,6 +513,7 @@ class Api:
             self._say(msg)
             self._act(key, "Re-checking…")
             self._tool_results[key] = self._result_dict(key, comp.check())
+            self._save_tool_results()
             return {"ok": True, "message": msg, "tools": self._tool_results}
         except Exception as e:  # noqa: BLE001
             self._say(f"Update failed: {e}")
@@ -440,6 +530,7 @@ class Api:
         self._act(key, "Checking for updates…")
         try:
             self._tool_results[key] = self._result_dict(key, self._components[key].check())
+            self._save_tool_results()
         finally:
             self._act(key)
         return {"ok": True, "tools": self._tool_results}
@@ -494,6 +585,93 @@ class Api:
         self._say(f"Deleted Whisper '{name}' model.")
         return {"ok": True, "models": self.models()}
 
+    # ------------------------------------------------------------------ graphics card (Whisper)
+    def gpu_status(self) -> dict:
+        """What Settings shows beside "Transcribe on"."""
+        card = gpu._gpu_cache.get("gpu", "checking")
+        job = dict(self._gpu_job)
+        return {"card": None if card == "checking" else card, "checking": card == "checking",
+                "libs": gpu.libs_ready(), "verified": bool(self._settings.get("gpu_verified")),
+                "folder": str(gpu.cuda_home()), "size": gpu.APPROX_SIZE,
+                "active": bool(job.get("active")), "text": job.get("text", ""), "frac": job.get("frac"),
+                "error": job.get("error", "")}
+
+    def _gpu_model_path(self) -> str | None:
+        name = self._settings.get("whisper_model", "small")
+        if whisper_models.is_downloaded(name):
+            return str(whisper_models.model_path(name))
+        have = [m for m in whisper_models.list_models() if m.downloaded]
+        return str(whisper_models.model_path(have[0].name)) if have else None
+
+    def gpu_setup(self) -> dict:
+        """Download NVIDIA's libraries into <data>/tools/cuda, then prove the card works."""
+        if self._gpu_job.get("active"):
+            return {"ok": False, "error": "Already setting up the graphics card."}
+        if not gpu.find_gpu():
+            return {"ok": False, "error": "No NVIDIA graphics card found. Transcripts stay on the processor."}
+        self._gpu_cancel = threading.Event()
+        names = {"nvidia-cublas": "cuBLAS (1 of 2)", "nvidia_cublas": "cuBLAS (1 of 2)",
+                 "nvidia-cudnn": "cuDNN (2 of 2)", "nvidia_cudnn": "cuDNN (2 of 2)"}
+
+        def show(text: str, frac=None) -> None:
+            low = text.lower()
+            for k, label in names.items():
+                if k in low and ("collecting" in low or "downloading" in low):
+                    text = f"Downloading NVIDIA's {label}… this takes a while"
+                    break
+            else:
+                if text.startswith("Installing"):
+                    text = "Unpacking into V.A.L's data folder…"
+                elif not text.startswith(("Downloading NVIDIA", "Testing")):
+                    return                     # keep the last friendly line; pip's other output goes to the log
+            self._gpu_job.update(text=text, frac=frac)
+            self._act("gpu", text, frac, cancellable="gpu")
+
+        def line(text, frac=None) -> None:
+            self._say(text)
+            show(text, frac)
+
+        self._gpu_job = {"active": True, "text": "Starting…", "frac": None, "error": ""}
+        self._act("gpu", "Starting…", None, cancellable="gpu")
+        self._settings.set("whisper_device", "gpu")
+        self._say(f"Setting up the graphics card for Whisper: downloading NVIDIA's libraries ({gpu.APPROX_SIZE}) "
+                  f"into {gpu.cuda_home()}")
+        try:
+            if not gpu.libs_ready():
+                gpu.install(line, cancel=self._gpu_cancel)
+            show("Testing the graphics card…")
+            gpu.verify(self._gpu_model_path())
+        except Exception as e:  # noqa: BLE001 - includes UpdateCancelled
+            cancelled = self._gpu_cancel.is_set()
+            text = str(e).strip()
+            msg = "Cancelled." if cancelled else (text.splitlines()[-1] if text else type(e).__name__)
+            self._say("Graphics card setup " + ("cancelled." if cancelled else f"failed: {e}"))
+            self._settings.set("whisper_device", "cpu")
+            self._settings.set("gpu_verified", False)
+            self._gpu_job = {"active": False, "error": "" if cancelled else msg}
+            return {"ok": False, "cancelled": cancelled, "error": msg, "gpu": self.gpu_status(),
+                    "settings": self._settings_dict()}
+        finally:
+            self._act("gpu")
+        self._settings.set("gpu_verified", True)
+        self._gpu_job = {}
+        self._say("Graphics card ready. Whisper now transcribes on it, and falls back to the processor if it fails.")
+        return {"ok": True, "gpu": self.gpu_status(), "settings": self._settings_dict()}
+
+    def gpu_cancel(self) -> None:
+        self._gpu_cancel.set()
+
+    def gpu_remove(self) -> dict:
+        """Delete V.A.L's copy of NVIDIA's libraries and go back to the processor."""
+        if self._gpu_job.get("active"):
+            return {"ok": False, "error": "Wait for the setup to finish first."}
+        gpu.remove()
+        self._settings.set("whisper_device", "cpu")
+        self._settings.set("gpu_verified", False)
+        self._gpu_job = {}
+        self._say("Removed NVIDIA's libraries. Transcripts run on the processor.")
+        return {"ok": True, "gpu": self.gpu_status(), "settings": self._settings_dict()}
+
     # ------------------------------------------------------------------ splitter
     def choose_video(self) -> dict:
         if not self._window:
@@ -526,7 +704,14 @@ class Api:
                 errors.append(str(e))
         if errors:
             self._say("Extractor: " + " ".join(errors))
+            with self._lock:
+                self._ex_errors = getattr(self, "_ex_errors", []) + errors
         return errors
+
+    def _pop_ex_errors(self) -> list[str]:
+        with self._lock:
+            errs, self._ex_errors = getattr(self, "_ex_errors", []), []
+        return errs
 
     def ex_state(self) -> dict:
         langs, auto = self._ex_langs()

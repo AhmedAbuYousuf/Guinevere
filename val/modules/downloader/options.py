@@ -40,6 +40,7 @@ class DownloadOptions:
     transcribe: bool = False         # Whisper, after download
     whisper_model: str = "small"
     whisper_language: str = ""       # empty = auto-detect
+    whisper_device: str = "cpu"      # "cpu" or "gpu" (falls back to cpu)
 
     @classmethod
     def from_dict(cls, data: dict) -> "DownloadOptions":
@@ -90,7 +91,7 @@ def build_args(o: DownloadOptions) -> list[str]:
     """yt-dlp command-line arguments for these choices (without the URL)."""
     validate(o)
     a = ["--ignore-config", "-P", o.output_dir, "-o", output_template(o),
-         "--concurrent-fragments", "4", "--no-mtime",
+         "--concurrent-fragments", "8", "--no-mtime",
          "--replace-in-metadata", "title", COUNTER_PREFIX, ""]
 
     if o.mode == "audio":

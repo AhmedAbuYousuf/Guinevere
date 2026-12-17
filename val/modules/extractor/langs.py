@@ -113,11 +113,19 @@ def available() -> list[dict]:
     return out
 
 
+_ensure_lock = threading.Lock()
+
+
 def ensure(codes: list[str], tesseract: Path | None = None,
            progress: Callable[[str, float | None], None] | None = None,
            cancel: threading.Event | None = None) -> list[str]:
     """Make sure each language file (and osd) is on this PC: copy it from the installed Tesseract
     when it has it, else download it. Returns the codes that are ready."""
+    with _ensure_lock:          # images read side by side must not fetch the same file twice
+        return _ensure(codes, tesseract, progress, cancel)
+
+
+def _ensure(codes, tesseract, progress, cancel) -> list[str]:
     want = [c for c in dict.fromkeys(codes + ["osd"]) if _CODE.match(c) or c == "osd"]
     ready = []
     with _lock:

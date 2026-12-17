@@ -22,5 +22,6 @@ def run(debug: bool = False) -> None:
     try:
         webview.start(debug=debug)
     finally:
-        api._downloads.stop()
+        for w in api._download_pool:
+            w.stop()
         api._share.stop()
