@@ -1,4 +1,4 @@
-"""The bridge between the web UI and V.A.L's Python code.
+"""The bridge between the web UI and Guinevere's Python code.
 
 pywebview exposes every public method of `Api` to JavaScript as
 `window.pywebview.api.<name>(...)`, returning a Promise. Each call runs on its own
@@ -21,7 +21,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from val.config import Settings, app_home, download_dir, models_dir, safe_name
+from val.config import Settings, app_home, download_dir, models_dir, safe_name, set_data_folder
 from val.modules.share.service import ShareService, human
 from val.modules.projects.store import ProjectStore
 from val.modules.splitter.thumbs import ThumbMaker
@@ -33,6 +33,7 @@ from val.modules.downloader.engine import Job, JobState
 from val.modules.downloader.options import DownloadOptions, OptionsError, validate
 from val.modules.downloader.transcribe import transcribe_job
 from val.app.workers import DownloadWorker
+from val.app.api_more import MoreApi
 from val.modules.splitter import engine as splitter
 from val.modules.splitter.engine import SplitJob, SplitState
 from val.tools import gpu, whisper_models
@@ -59,16 +60,16 @@ def open_path(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])
 
 
-class Api:
+class Api(MoreApi):
     # Downloads run in a separate worker process in the real app (see val/app/workers.py).
     # Tests switch this off so they can fake yt-dlp inside the test process.
     PARALLEL_DOWNLOADS = 2
     PROCESS_DOWNLOADS = True
-    # Share (LocalSend) starts with the app when "Visible on the network when V.A.L starts" is on.
+    # Share (LocalSend) starts with the app when "Visible on the network when Guinevere starts" is on.
     # Tests switch this off so they never open network ports by accident.
     AUTO_START_SHARE = True
     # Tools are checked in the background: shortly after start-up when the last check is older than
-    # this, and again every this-many hours while V.A.L stays open. In between, the saved results show.
+    # this, and again every this-many hours while Guinevere stays open. In between, the saved results show.
     AUTO_CHECK_HOURS = 6
     AUTO_CHECK = True              # tests switch this off: no network at start-up
     AUTO_CHECK_DELAY = 8           # seconds after start, so the window and warm-up come first
@@ -108,6 +109,7 @@ class Api:
         self._thumbs = ThumbMaker(app_home() / "cache" / "thumbs")
         self._extractor = Extractor(app_home() / "extractor", find_tesseract)
         self._project_files: list[str] = []     # files dropped on the Projects page, for a task's attachments
+        self._more_init()                       # Save page, Papers, ChatGPT, Faceclaims (val/app/api_more.py)
         if self.AUTO_START_SHARE and self._settings.get("share_visible_at_start", True):
             threading.Thread(target=self._share.start, daemon=True).start()
         threading.Thread(target=gpu.find_gpu, daemon=True).start()   # asks the driver once, off the UI thread
@@ -206,20 +208,21 @@ class Api:
                 "downloader": s.get("downloader_ui") or {}, "settings_open": s.get("settings_open") or {},
                 "sidebar_collapsed": bool(s.get("sidebar_collapsed", False)), "sidebar_tools_open": bool(s.get("sidebar_tools_open", False)),
                 "whisper_device": "gpu" if s.get("whisper_device") == "gpu" else "cpu",
-                "settings_section": s.get("settings_section") if s.get("settings_section") in ("gen", "sh", "tl") else "gen", "data_folder": str(app_home()),
-                "extractor_langs": s.get("extractor_langs") or ["eng"], "extractor_auto": s.get("extractor_auto", True) is not False, "last_page": s.get("last_page") or "projects"}
+                "settings_section": s.get("settings_section") if s.get("settings_section") in ("gen", "sh", "ai", "tl") else "gen", "data_folder": str(app_home()),
+                "extractor_langs": s.get("extractor_langs") or ["eng"], "extractor_auto": s.get("extractor_auto", True) is not False, "last_page": s.get("last_page") or "projects",
+                "page_ui": s.get("page_ui") or {}, "finish_sound": s.get("finish_sound", True) is not False, "papers_ui": s.get("papers_ui") or {}, "fc_ui": s.get("fc_ui") or {}}
 
     # ------------------------------------------------------------------ start-up
     def init(self) -> dict:
         return {"settings": self._settings_dict(), "models": self.models(), "tools": self._tool_results,
-                "gpu": self.gpu_status()}
+                "gpu": self.gpu_status(), "gpt": self.gpt_status(), "fc_saved": self.fc_saved()}
 
     # ------------------------------------------------------------------ settings
     def set_setting(self, key: str, value) -> dict:
         allowed = {"download_dir", "subfolder_per_module", "ytdlp_channel", "sub_langs", "whisper_model",
                    "downloader_ui", "reduce_effects", "share_alias", "share_visible_at_start", "share_pin_on",
                    "share_pin", "share_auto_accept", "settings_open", "sidebar_collapsed", "last_page", "extractor_langs", "extractor_auto",
-                   "sidebar_tools_open", "whisper_device", "settings_section"}
+                   "sidebar_tools_open", "whisper_device", "settings_section", "page_ui", "papers_ui", "fc_ui", "finish_sound"}
         if key not in allowed:
             return {"ok": False, "error": f"Unknown setting {key}"}
         if key == "share_alias":
@@ -255,8 +258,28 @@ class Api:
     def open_folder(self, which: str = "downloads") -> None:
         if which == "data":
             open_path(app_home())
+        elif which == "share":
+            open_path(download_dir(self._settings, "LocalSend"))
         else:
             open_path(models_dir() if which == "models" else download_dir(self._settings, "Downloader"))
+
+    def pick_data_folder(self) -> dict:
+        """Point Guinevere at a data folder you moved yourself. Takes effect on the next start."""
+        if not self._window:
+            return {"ok": False}
+        import webview
+        kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or getattr(webview, "FOLDER_DIALOG")
+        picked = self._window.create_file_dialog(kind, directory=str(app_home().parent))
+        if not picked:
+            return {"ok": False}
+        path = picked[0] if isinstance(picked, (list, tuple)) else picked
+        before = app_home()
+        try:
+            folder = set_data_folder(path)
+        except OSError as e:
+            return {"ok": False, "error": f"Couldn't use that folder: {e}"}
+        self._say(f"Data folder set to {folder}. Restart Guinevere to use it.")
+        return {"ok": True, "folder": str(folder), "restart": Path(str(folder)).resolve() != before.resolve()}
 
     def read_clipboard(self) -> str:
         try:
@@ -393,7 +416,7 @@ class Api:
         return {"jobs": jobs, "log": log, "tools": self._tool_results, "last_checked": self._settings.get("last_checked"), "busy_tool": self._busy_tool,
                 "activity": activity, "model_dl": dict(self._model_dl), "splits": splits, "dropped": dropped, "project_files": project_files,
                 "share": self.share_state(), "extractor": self._extractor.jobs(), "extractor_errors": self._pop_ex_errors(),
-                "gpu": self.gpu_status()}
+                "gpu": self.gpu_status(), **self._more_poll()}
 
     # ------------------------------------------------------------------ tools & updates
     def _result_dict(self, key: str, res) -> dict:
@@ -439,7 +462,7 @@ class Api:
 
     def _refresh_installed(self) -> None:
         """No network: if a tool's installed version changed since the saved check (updated outside
-        V.A.L, or deleted), check that one tool again so the list doesn't show stale versions."""
+        Guinevere, or deleted), check that one tool again so the list doesn't show stale versions."""
         for key, comp in self._components.items():
             saved = self._tool_results.get(key)
             try:
@@ -621,7 +644,7 @@ class Api:
                     break
             else:
                 if text.startswith("Installing"):
-                    text = "Unpacking into V.A.L's data folder…"
+                    text = "Unpacking into Guinevere's data folder…"
                 elif not text.startswith(("Downloading NVIDIA", "Testing")):
                     return                     # keep the last friendly line; pip's other output goes to the log
             self._gpu_job.update(text=text, frac=frac)
@@ -662,7 +685,7 @@ class Api:
         self._gpu_cancel.set()
 
     def gpu_remove(self) -> dict:
-        """Delete V.A.L's copy of NVIDIA's libraries and go back to the processor."""
+        """Delete Guinevere's copy of NVIDIA's libraries and go back to the processor."""
         if self._gpu_job.get("active"):
             return {"ok": False, "error": "Wait for the setup to finish first."}
         gpu.remove()

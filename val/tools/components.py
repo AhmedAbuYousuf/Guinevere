@@ -71,12 +71,12 @@ INSTALLING = "Installing…"   # progress text that marks the point an update ca
 
 
 def pip_install(args: list[str], progress: Progress, cancel: threading.Event | None = None) -> None:
-    """Run pip in V.A.L's own Python, streaming its output to the progress log.
+    """Run pip in Guinevere's own Python, streaming its output to the progress log.
 
     Cancelling stops pip only while it is still downloading. Once pip starts replacing
     the installed files it is left to finish, so a package is never left half-installed."""
     if getattr(sys, "frozen", False):
-        raise RuntimeError("This copy of V.A.L is a packaged .exe, so it can't update Python "
+        raise RuntimeError("This copy of Guinevere is a packaged .exe, so it can't update Python "
                            "packages itself. Update the app instead.")
     cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *args]
     progress("Running: pip install " + " ".join(args), None)
@@ -129,7 +129,7 @@ def _pypi_latest(dist: str, include_prereleases: bool = False) -> str:
 
 
 def _restart_note(module: str) -> str:
-    return " Restart V.A.L to start using it." if module in sys.modules else ""
+    return " Restart Guinevere to start using it." if module in sys.modules else ""
 
 
 class Component:
@@ -159,7 +159,7 @@ class Component:
             latest = self.latest()
         except Exception as e:
             if not inst.version:
-                why = inst.note or f"It isn't in V.A.L's tools folder ({tools_dir()}) or on PATH."
+                why = inst.note or f"It isn't in Guinevere's tools folder ({tools_dir()}) or on PATH."
                 return CheckResult(inst, None, Status.NOT_INSTALLED,
                                    f"{why} The update server couldn't be reached to see the latest version ({e}).")
             return CheckResult(inst, None, Status.ERROR,
@@ -222,7 +222,7 @@ def _os() -> str:
 
 
 def find_tool(name: str) -> Path | None:
-    """V.A.L's own copy first, then whatever is on PATH."""
+    """Guinevere's own copy first, then whatever is on PATH."""
     managed = tools_dir() / exe_name(name)
     if managed.exists():
         return managed
@@ -254,7 +254,7 @@ class Deno(Component):
         first = run([str(path), "--version"]).splitlines()[0]   # "deno 2.5.6 (stable, ...)"
         parts = first.split()
         version = parts[1] if len(parts) > 1 else None
-        note = "" if path.parent == tools_dir() else "System copy. Updating installs V.A.L's own copy."
+        note = "" if path.parent == tools_dir() else "System copy. Updating installs Guinevere's own copy."
         return Installed(version, str(path), note)
 
     def latest(self) -> str:
@@ -295,7 +295,7 @@ class Deno(Component):
                     progress(f"{url} failed ({e}); trying GitHub", None)
             progress(INSTALLING, None)
             _extract_member(zip_path, exe_name("deno"), tools_dir() / exe_name("deno"))
-        return "Deno installed in V.A.L's tools folder."
+        return "Deno installed in Guinevere's tools folder."
 
 
 # --------------------------------------------------------------------------- ffmpeg
@@ -376,7 +376,7 @@ class FFmpeg(Component):
             progress(INSTALLING, None)
             for tool in ("ffmpeg", "ffprobe"):
                 _extract_member(zip_path, "/bin/" + exe_name(tool), tools_dir() / exe_name(tool))
-        return "ffmpeg installed in V.A.L's tools folder."
+        return "ffmpeg installed in Guinevere's tools folder."
 
 
 # --------------------------------------------------------------------------- Whisper
@@ -402,12 +402,12 @@ _UBM = "https://api.github.com/repos/UB-Mannheim/tesseract/releases/latest"
 
 
 def tesseract_home() -> Path:
-    """Where V.A.L installs its own Tesseract: <data>/tools/tesseract."""
+    """Where Guinevere installs its own Tesseract: <data>/tools/tesseract."""
     return tools_dir().parent / "tesseract"
 
 
 def find_tesseract() -> Path | None:
-    """V.A.L's own copy, then PATH, then the usual Windows install folders."""
+    """Guinevere's own copy, then PATH, then the usual Windows install folders."""
     own = tesseract_home() / exe_name("tesseract")
     if own.exists():
         return own
@@ -502,7 +502,7 @@ def _run_elevated(exe: Path, params: str) -> int:
 
 
 def _other_installs() -> list[Path]:
-    """Tesseract folders installed outside V.A.L (Program Files, or where the installer's registry entry points)."""
+    """Tesseract folders installed outside Guinevere (Program Files, or where the installer's registry entry points)."""
     import os
     found = []
     if sys.platform == "win32":
@@ -529,7 +529,7 @@ def _other_installs() -> list[Path]:
 
 
 def _copy_install(src: Path, dest: Path, progress: Progress) -> bool:
-    """Copy a working Tesseract folder into V.A.L's tools folder (it runs from any folder)."""
+    """Copy a working Tesseract folder into Guinevere's tools folder (it runs from any folder)."""
     progress(f"Copying Tesseract from {src} to {dest}", None)
     tmp = dest.with_name(dest.name + ".new")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -572,7 +572,7 @@ class Tesseract(Component):
         res = super().check()
         if res.status == Status.NOT_INSTALLED:          # what to do is more useful than why the lookup failed
             res = CheckResult(res.installed, res.latest, res.status,
-                              "Press Install: V.A.L downloads it, or uses winget if the download sites don't answer.")
+                              "Press Install: Guinevere downloads it, or uses winget if the download sites don't answer.")
         return res
 
     def update_supported(self) -> tuple[bool, str]:
@@ -588,7 +588,7 @@ class Tesseract(Component):
         existing = _other_installs()
         if existing and _copy_install(existing[0], dest, progress):
             _ensure_pillow(progress, cancel)
-            return (f"Tesseract copied into V.A.L's folder ({dest}). The copy in {existing[0]} isn't needed any more; "
+            return (f"Tesseract copied into Guinevere's folder ({dest}). The copy in {existing[0]} isn't needed any more; "
                     "you can remove it in Windows Settings > Apps.")
         try:
             version, url = _ubm_installer()
@@ -598,7 +598,7 @@ class Tesseract(Component):
                 _ensure_pillow(progress, cancel)
                 return "Tesseract installed with winget."
             raise RuntimeError(f"{e} winget wasn't able to install it either. You can install Tesseract yourself from "
-                               "github.com/UB-Mannheim/tesseract/wiki; V.A.L finds it in Program Files.") from e
+                               "github.com/UB-Mannheim/tesseract/wiki; Guinevere finds it in Program Files.") from e
         with tempfile.TemporaryDirectory() as tmp:
             setup = Path(tmp) / url.rsplit("/", 1)[-1]
             msg = f"Downloading Tesseract {version} (about 50 MB)"
@@ -613,7 +613,7 @@ class Tesseract(Component):
                     _ensure_pillow(progress, cancel)
                     return "Tesseract installed with winget."
                 raise RuntimeError(f"Couldn't download Tesseract ({e}), and winget couldn't install it either. You can "
-                                   "install it yourself from github.com/UB-Mannheim/tesseract/wiki; V.A.L finds it in "
+                                   "install it yourself from github.com/UB-Mannheim/tesseract/wiki; Guinevere finds it in "
                                    "Program Files.") from e
             progress(INSTALLING, None)
             dest.mkdir(parents=True, exist_ok=True)
@@ -640,7 +640,7 @@ class Tesseract(Component):
                     raise RuntimeError(f"The Tesseract installer finished (code {code}) but Tesseract isn't in {dest} "
                                        "or Program Files. Press Install to try again.")
                 _ensure_pillow(progress, cancel)
-                return (f"Tesseract {version} installed. The installer put it in {others[0]}, so V.A.L copied it into "
+                return (f"Tesseract {version} installed. The installer put it in {others[0]}, so Guinevere copied it into "
                         f"{dest}; you can remove the copy in {others[0]} in Windows Settings > Apps.")
         _ensure_pillow(progress, cancel)
         return f"Tesseract {version} installed."
@@ -659,7 +659,7 @@ def default_components(settings: Settings) -> list[Component]:
 
 
 def ytdlp_tool_options() -> dict:
-    """Options to pass to yt_dlp.YoutubeDL so it uses V.A.L's own deno/ffmpeg when present."""
+    """Options to pass to yt_dlp.YoutubeDL so it uses Guinevere's own deno/ffmpeg when present."""
     opts: dict = {}
     deno = find_tool("deno")
     if deno:

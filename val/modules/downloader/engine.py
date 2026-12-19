@@ -1,7 +1,7 @@
 """Talks to yt-dlp: look up a link, and run a download job with live progress.
 
 Nothing here touches the UI. Jobs report through a callback, so the same code
-can later be driven by a command line, a scheduler, or another V.A.L module.
+can later be driven by a command line, a scheduler, or another Guinevere module.
 """
 from __future__ import annotations
 
@@ -329,7 +329,7 @@ def _clean_error(msg: str) -> str:
     hints = {
         "File name too long": "The video's title is too long for a Windows file name.",
         "[facebook]": "",   # handled below, after the generic ones
-        "Unsupported URL": "V.A.L (yt-dlp) can't download from this link. Check it's a video page, not a profile or search page.",
+        "Unsupported URL": "Guinevere (yt-dlp) can't download from this link. Check it's a video page, not a profile or search page.",
         "HTTP Error 403": "The site refused the download (403). Updating yt-dlp in Settings > Tools & updates usually fixes this.",
         "HTTP Error 429": "The site is limiting requests (429). Wait a few minutes and try again.",
         "Requested format is not available": "This video doesn't have the quality or format you picked. Try Best available.",

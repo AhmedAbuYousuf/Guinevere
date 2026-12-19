@@ -30,7 +30,7 @@ def fake_libs(platform="win32"):
 def test_libs_live_in_the_data_folder_and_are_found(monkeypatch):
     monkeypatch.setattr(gpu.sys, "platform", "win32")
     assert gpu.cuda_home().parent.name == "tools"
-    assert "home" in gpu.cuda_home().parts            # inside V.A.L's data folder, not C:\
+    assert "home" in gpu.cuda_home().parts            # inside Guinevere's data folder, not C:\
     assert not gpu.libs_ready()
     fake_libs()
     assert gpu.libs_ready()

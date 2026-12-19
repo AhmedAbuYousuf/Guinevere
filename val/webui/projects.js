@@ -1,4 +1,4 @@
-/* V.A.L Projects: a projects window, and a kanban board per project.
+/* Guinevere Projects: a projects window, and a kanban board per project.
    The whole document lives here and is saved through Python (val/modules/projects/store.py) a moment
    after each change. Uses $, $$, esc, call and toast from app.js. */
 "use strict";
@@ -77,7 +77,12 @@ const PJ = (() => {
     }
     if (P.at && !proj()) P.at = null;
     root.innerHTML = P.at ? boardView(proj()) : listView();
+    if (S.page === "projects" && typeof setCrumb === "function") {
+      if (P.at) setCrumb(proj().name, () => { P.at = null; P.menu = null; render(); }, "Board");
+      else setCrumb();
+    }
     renderDialog();
+    if (window.MORE) MORE.applyAi();
   }
 
   function listView() {
@@ -131,7 +136,6 @@ const PJ = (() => {
     }).join("");
     return `<div class="kb-head">
         <div style="min-width:0">
-          <button class="kb-back" data-act="back">${IC.left}Projects</button>
           <h1><i class="pj-dot" style="background:${esc(p.color)}"></i>${esc(p.name)}</h1>
           ${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
         </div>
@@ -175,12 +179,13 @@ const PJ = (() => {
       const opts = p.cols.map((c, ci) => `<option value="${ci}" ${ci === d.ci ? "selected" : ""}>${esc(c.name)}</option>`).join("");
       const prios = PRIOS.map((x) => `<button class="f-chip ${prioClass(x)}" role="radio" data-prio="${x}" aria-checked="${d.prio === x}">${x}</button>`).join("");
       const files = d.files.map((f, i) => `<span class="f-file"><button class="linkbtn" data-open-file="${i}" title="${esc(f)}">${IC.clip}${esc(baseName(f))}</button><button class="k-ib" data-rm-file="${i}" aria-label="Remove ${esc(baseName(f))}">${IC.x}</button></span>`).join("");
+      const aiRow = d.edit ? "" : `<div class="gv-inline" data-ai="kb"><span class="gv-meta">Pasted a message or notes in Description?</span><button class="gv-ai" data-act="ai-tasks" title="Uses ChatGPT: splits the text into tasks with names, descriptions and due dates">${window.MORE ? MORE.SPARK : ""}${P.aiBusy ? "Making tasks…" : "Turn text into tasks"}</button></div>`;
       html = shell(d.edit ? "Edit task" : "Create task", d.edit ? `In ${esc(p.name)}` : `Add a task to ${esc(p.name)}`,
-        field("Task name", `<input class="text-in" id="ctTitle" value="${esc(d.title)}" maxlength="160" placeholder="What needs doing?" spellcheck="false">`)
+        aiRow + field("Task name", `<input class="text-in" id="ctTitle" value="${esc(d.title)}" maxlength="160" placeholder="What needs doing?" spellcheck="false">`)
         + field("Description", `<textarea class="text-in" id="ctDesc" rows="3" maxlength="4000" placeholder="Add details, links or notes">${esc(d.desc)}</textarea>`)
         + `<div class="f-row">${field("Project", `<div class="text-in f-ro">${esc(p.name)}</div>`)}${field("Column", `<select class="text-in" id="ctCol">${opts}</select>`)}</div>`
         + `<div class="f-row">${field("Due date", `<input class="text-in" id="ctDue" type="date" value="${esc(d.due)}">`)}${field("Priority", `<div class="f-chips" role="radiogroup" aria-label="Priority">${prios}</div>`)}</div>`
-        + field("Tags", `<input class="text-in" id="ctTags" value="${esc(d.tags)}" maxlength="200" placeholder="Comma separated, e.g. V.A.L, Design" spellcheck="false">`)
+        + field("Tags", `<input class="text-in" id="ctTags" value="${esc(d.tags)}" maxlength="200" placeholder="Comma separated, e.g. Guinevere, Design" spellcheck="false">`)
         + field("Attachments", `<div class="f-files">${files}</div><button class="f-drop" data-act="pick-files">${IC.clip}Drop files here or click to add</button>`),
         d.edit ? "Save task" : "Create task",
         d.edit ? `<button class="btn red ghost" data-act="del-task">${P.confirm === "task" ? "Click again to delete" : "Delete task"}</button>` : "");
@@ -398,6 +403,22 @@ const PJ = (() => {
       if (!act) return;
       switch (act.dataset.act) {
         case "dlg-close": closeDialog(); break;
+        case "ai-tasks": {
+          readDialog();
+          const text = [P.dlg.title, P.dlg.desc].filter((x) => x.trim()).join("\n");
+          if (!text.trim()) { err("Paste the message or notes into Description first."); break; }
+          if (P.aiBusy) break;
+          P.aiBusy = true; renderDialog();
+          const r = await call("gpt_tasks", text);
+          P.aiBusy = false;
+          if (!r.ok) { renderDialog(); err(r.error || "ChatGPT couldn't make tasks from that."); break; }
+          const pj = proj(), col = pj.cols[P.dlg.ci || 0];
+          const PR = { low: "Low", medium: "Medium", high: "High" };
+          r.tasks.forEach((t) => col.cards.push({ id: id(), title: t.title, desc: t.description, due: t.due || "", prio: PR[t.priority] || "Medium", tags: [], files: [], created: now() }));
+          touch(pj); P.dlg = null; render();
+          toast(`Added ${r.tasks.length} task${r.tasks.length === 1 ? "" : "s"} to ${col.name}`);
+          break;
+        }
         case "dlg-ok": submit(); break;
         case "np-more": {
           readDialog();

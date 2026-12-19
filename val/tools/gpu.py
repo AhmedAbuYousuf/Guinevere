@@ -1,7 +1,7 @@
 """Running Whisper on an NVIDIA graphics card.
 
 faster-whisper (CTranslate2) needs NVIDIA's cuBLAS and cuDNN 9 libraries to use the
-graphics card. V.A.L keeps its own copy in <data>/tools/cuda, installed from PyPI with
+graphics card. Guinevere keeps its own copy in <data>/tools/cuda, installed from PyPI with
 pip --target, so nothing lands on C: and nothing system-wide changes. The NVIDIA
 driver itself is the only thing that must already be on the PC.
 """
@@ -34,7 +34,7 @@ _gpu_cache: dict = {}
 
 
 def cuda_home() -> Path:
-    """<data>/tools/cuda, beside V.A.L's other tools."""
+    """<data>/tools/cuda, beside Guinevere's other tools."""
     return tools_dir().parent / "cuda"
 
 
@@ -50,7 +50,7 @@ def _have(pattern: str) -> bool:
 
 
 def libs_ready() -> bool:
-    """True when cuBLAS and cuDNN 9 are in V.A.L's cuda folder."""
+    """True when cuBLAS and cuDNN 9 are in Guinevere's cuda folder."""
     if sys.platform == "win32":
         return _have("cublas64_12.dll") and _have("cudnn64_9.dll")
     return _have("libcublas.so.12*") and _have("libcudnn.so.9*")

@@ -19,12 +19,12 @@ def test_save_and_load_round_trip(tmp_path):
     st = ProjectStore(tmp_path)
     doc = st.load()
     doc["projects"][1]["cols"][0]["cards"].append({"title": "Write tests", "prio": "High", "due": "2026-12-20",
-                                                    "tags": ["V.A.L"], "files": ["C:\\notes.txt"]})
+                                                    "tags": ["Guinevere"], "files": ["C:\\notes.txt"]})
     st.save(doc)
     again = ProjectStore(tmp_path).load()
     card = again["projects"][1]["cols"][0]["cards"][0]
     assert card["title"] == "Write tests" and card["prio"] == "High" and card["due"] == "2026-12-20"
-    assert card["tags"] == ["V.A.L"] and card["files"] == ["C:\\notes.txt"] and card["id"]
+    assert card["tags"] == ["Guinevere"] and card["files"] == ["C:\\notes.txt"] and card["id"]
 
 
 def test_clean_drops_bad_parts():

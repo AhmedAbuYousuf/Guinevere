@@ -1,4 +1,4 @@
-"""V.A.L's main window: a sidebar of modules on the left, the chosen page on the right."""
+"""Guinevere's main window: a sidebar of modules on the left, the chosen page on the right."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -19,7 +19,7 @@ PAGES: list[tuple[str, Callable]] = [
 class MainWindow:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("V.A.L")
+        self.root.title("Guinevere")
         self.root.geometry("1100x880")
         self.root.minsize(900, 700)
         apply_styles(self.root)
@@ -27,7 +27,7 @@ class MainWindow:
 
         side = ttk.Frame(self.root, padding=(10, 16), style="Side.TFrame")
         side.pack(side="left", fill="y")
-        ttk.Label(side, text="V.A.L", style="Brand.TLabel").pack(anchor="w", pady=(0, 16))
+        ttk.Label(side, text="Guinevere", style="Brand.TLabel").pack(anchor="w", pady=(0, 16))
         self.content = ttk.Frame(self.root)
         self.content.pack(side="left", fill="both", expand=True)
 

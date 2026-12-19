@@ -19,7 +19,7 @@ COLOURS = ("#B79CF0", "#8FB8F7", "#F3F0FA", "#E9A8D8", "#7C6BD6", "#F2C57C")
 STARTER_COLUMNS = ("To do", "In progress", "Review", "Done")
 STARTER = (("Reading Goals", "Books to read this year, and notes as I go.", "#B79CF0",
             ("Want to read", "Reading", "Notes", "Finished")),
-           ("Software", "V.A.L and other side projects.", "#8FB8F7", STARTER_COLUMNS),
+           ("Software", "Guinevere and other side projects.", "#8FB8F7", STARTER_COLUMNS),
            ("Personal Goals", "Health, habits and things to learn.", "#F3F0FA", ("To do", "Doing", "Done")))
 
 

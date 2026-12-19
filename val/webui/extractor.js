@@ -1,4 +1,4 @@
-/* V.A.L Extractor: text and pictures out of images, or an editable document laid out like the image.
+/* Guinevere Extractor: text and pictures out of images, or an editable document laid out like the image.
    Reading happens in Python (val/modules/extractor), with Tesseract. Uses $, $$, esc, call, toast,
    navigate and S from app.js. */
 "use strict";
@@ -111,6 +111,7 @@ const EX = (() => {
               <textarea class="text-in" id="exText" rows="15" spellcheck="false"></textarea></label>
             <div class="ex-row-acts">
               <button class="btn small" data-act="copy">${IC.copy}<span id="exCopyLbl">Copy text</span></button>
+              <button class="gv-ai sm" data-act="gpt" data-ai="ex" title="Uses ChatGPT: sends this picture to read handwriting, Bangla, tables and form fields better">${window.MORE ? MORE.SPARK : ""}<span id="exGptLbl">${X.gptBusy ? "Reading…" : "Read again with ChatGPT"}</span></button>
               ${r.edited ? `<button class="btn small ghost" data-act="reset">Undo my edits</button>` : ""}
               <span class="ex-note">${r.low ? `${r.low} ${r.low === 1 ? "word was" : "words were"} hard to read; ${r.low === 1 ? "it's" : "they're"} underlined with dots in the Word file. Your edits are used in the Word and text files.` : "Your edits are kept, and used in the Word and text files."}</span>
             </div>
@@ -131,6 +132,7 @@ const EX = (() => {
       </div>
     </section>`;
     $("#exText", ov).value = r.text || "";
+    if (window.MORE) MORE.applyAi(ov);
     ov.hidden = false;
   }
   function flushText() {
@@ -261,6 +263,21 @@ const EX = (() => {
           if (!r.ok) { try { await navigator.clipboard.writeText(text); r.ok = true; } catch (_) { /* ignore */ } }
           $("#exCopyLbl", ov).textContent = r.ok ? "Copied" : "Couldn't copy";
           setTimeout(() => { const l = $("#exCopyLbl"); if (l) l.textContent = "Copy text"; }, 1600);
+          break;
+        }
+        case "gpt": {
+          if (X.gptBusy) break;
+          X.gptBusy = true;
+          $("#exGptLbl", ov).textContent = "Reading…";
+          const r = await call("gpt_read_picture", X.open);
+          X.gptBusy = false;
+          const lbl = $("#exGptLbl", ov);
+          if (lbl) lbl.textContent = "Read again with ChatGPT";
+          if (!r.ok) { toast(r.error || "ChatGPT couldn't read it.", 6000); break; }
+          const t = $("#exText", ov);
+          if (t) { t.value = r.text; flushText(); }
+          toast("Replaced with ChatGPT's reading. Undo my edits brings Tesseract's back.", 5000);
+          renderResult();
           break;
         }
         case "reset": {

@@ -1,7 +1,7 @@
 """Runs downloads in a separate Python process.
 
 yt-dlp does a lot of work in Python itself (downloading fragments, running its
-hooks), so when it ran inside V.A.L's main process it competed with the window's
+hooks), so when it ran inside Guinevere's main process it competed with the window's
 requests for the same Python interpreter, and the UI would hitch while a download
 was busy. Now a single long-lived "download worker" process runs the jobs one at
 a time; the main process only mirrors the progress it reports.
@@ -132,7 +132,7 @@ class DownloadWorker:
 
     # -- process management
     def start(self) -> None:
-        """Start the worker process now (V.A.L does this in the background at startup)."""
+        """Start the worker process now (Guinevere does this in the background at startup)."""
         if not self.use_process:
             return
         with self._lock:

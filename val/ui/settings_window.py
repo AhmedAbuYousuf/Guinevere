@@ -1,4 +1,4 @@
-"""V.A.L's Settings window. Other modules can add their own tabs here later."""
+"""Guinevere's Settings window. Other modules can add their own tabs here later."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -42,7 +42,7 @@ class SettingsWindow(ttk.Frame):
 
 def open_settings(master: tk.Misc | None = None) -> tk.Toplevel | tk.Tk:
     win = tk.Toplevel(master) if master else tk.Tk()
-    win.title("V.A.L — Settings")
+    win.title("Guinevere — Settings")
     win.geometry("900x760")
     win.minsize(760, 600)
     apply_styles(win)

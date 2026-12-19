@@ -1,4 +1,4 @@
-/* V.A.L background: the zodiac constellation currently in season, drawn in glowing white.
+/* Guinevere background: the zodiac constellation currently in season, drawn in glowing white.
    Four static SVG layers (dust + lines + star cores, and three halo layers that twinkle by fading
    their opacity), so nothing is re-drawn or re-blurred while it animates. */
 "use strict";

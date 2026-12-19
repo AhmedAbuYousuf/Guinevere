@@ -1,4 +1,4 @@
-"""Share (LocalSend): two V.A.L services talk to each other over real HTTPS on this machine."""
+"""Share (LocalSend): two Guinevere services talk to each other over real HTTPS on this machine."""
 import itertools
 import os
 import time

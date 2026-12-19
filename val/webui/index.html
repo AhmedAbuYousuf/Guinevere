@@ -3,57 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>V.A.L</title>
+<title>Guinevere</title>
+<link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=202612162230">
-<link rel="stylesheet" href="matte.css?v=202612162230">
+<link rel="stylesheet" href="app.css?v=202612191200">
+<link rel="stylesheet" href="matte.css?v=202612191200">
+<link rel="stylesheet" href="guinevere.css?v=202612191200">
+<link rel="stylesheet" href="flat.css?v=202612191200">
 </head>
 <body>
-<div class="glow w" aria-hidden="true"></div>
-<div class="glow e" aria-hidden="true"></div>
-<div class="glow c" aria-hidden="true"></div>
-<div class="sky" aria-hidden="true"><i class="base"></i><i class="tw t1"></i><i class="tw t2"></i><i class="tw t3"></i></div>
 
 <div class="app">
-  <nav class="side side-full" aria-label="Main">
-    <div class="brand"><span class="brand-t">V.A.L</span><button class="brand-btn" id="sideCollapse" aria-label="Collapse the sidebar" title="Collapse"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button></div>
-    <button class="visbox share-vis" aria-label="Share visibility"><span class="vdot" aria-hidden="true"></span><span class="t vis-text">Hidden on the network</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/></svg></button>
-    <button class="nav-item" data-page="projects"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.5"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.5"/></svg><span class="l">Projects</span></button>
-    <button class="nav-item" data-page="downloader"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M5 20h14"/></svg><span class="l">Downloader</span><span class="nb dl-count" hidden></span></button>
-    <button class="nav-item" data-page="splitter"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="7.5" height="12" rx="2"/><rect x="13.5" y="6" width="7.5" height="12" rx="2"/></svg><span class="l">Splitter</span><span class="nb sp-count" hidden></span></button>
-    <button class="nav-item" data-page="share"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5"/><path d="M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg><span class="l">Share</span><span class="ndot share-badge" hidden></span></button>
-    <button class="nav-item" data-page="extractor"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9h8M8 12h8M8 15h5"/></svg><span class="l">Extractor</span><span class="nb ex-count" hidden></span></button>
-    <div class="grow"></div>
-    <button class="nav-item" data-page="settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span class="l">Settings</span></button>
-    <section class="side-tools" aria-labelledby="tools-h">
-      <h2 id="tools-h" class="st-h2"><button class="st-head" id="toolsToggle" aria-expanded="false" aria-controls="sideTools">
-        <span class="st-t">Tools</span>
-        <span class="st-sum"><span id="toolsSumDot" class="tl-dot idle" aria-hidden="true"></span><span id="toolsSum">Not checked</span></span>
-        <svg class="st-chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-      </button></h2>
-      <div id="sideTools" hidden></div>
-    </section>
-  </nav>
+  <header class="topbar" role="banner">
+    <nav class="crumbs" aria-label="Breadcrumb"><button class="crumb-root" id="crumbRoot">Guinevere</button><svg class="crumb-sep" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span class="crumb-cur" id="crumbPage" aria-current="page">Downloader</span><span class="crumb-tag" id="crumbTag" hidden></span></nav>
+    <button class="devbtn share-vis" aria-label="Share visibility"><span class="vdot" aria-hidden="true"></span><span class="vis-text">Hidden on the network</span></button>
+  </header>
   <nav class="side side-rail" aria-label="Main">
-    <div class="brand r"><button class="brand-btn" id="sideExpand" aria-label="Expand the sidebar" data-tip="Expand"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button></div>
-    <button class="visbox r share-vis" aria-label="Share visibility" data-tip="Hidden on the network"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/></svg><span class="vdot" aria-hidden="true"></span></button>
     <button class="nav-item" data-page="projects" aria-label="Projects" data-tip="Projects"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="5" height="15" rx="1.5"/><rect x="9.5" y="4.5" width="5" height="10" rx="1.5"/><rect x="15.5" y="4.5" width="5" height="12.5" rx="1.5"/></svg></button>
     <button class="nav-item" data-page="downloader" aria-label="Downloader" data-tip="Downloader"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M5 20h14"/></svg><span class="nb r dl-count" hidden></span></button>
     <button class="nav-item" data-page="splitter" aria-label="Splitter" data-tip="Splitter"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="7.5" height="12" rx="2"/><rect x="13.5" y="6" width="7.5" height="12" rx="2"/></svg><span class="nb r sp-count" hidden></span></button>
     <button class="nav-item" data-page="share" aria-label="Share" data-tip="Share"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5"/><path d="M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg><span class="ndot share-badge" hidden></span></button>
     <button class="nav-item" data-page="extractor" aria-label="Extractor" data-tip="Extractor"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9h8M8 12h8M8 15h5"/></svg><span class="nb r ex-count" hidden></span></button>
+    <button class="nav-item" data-page="papers" aria-label="Papers" data-tip="Papers"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg></button>
+    <button class="nav-item" data-page="faceclaims" aria-label="Faceclaims" data-tip="Faceclaims"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM3.5 21a7.5 7.5 0 0 1 13.5-4.5M19 13v6M16 16h6"/></svg></button>
     <div class="grow"></div>
     <button class="nav-item" data-page="settings" aria-label="Settings" data-tip="Settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     <button class="rail-tools" id="railTools" aria-label="Tools" data-tip="Tools"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9L21 13l-8 8-3-3 1.6-1.6a4 4 0 0 0-4.9-4.9L3 8l3-3z"/></svg><span class="tdot" id="railToolsDot" aria-hidden="true"></span></button>
   </nav>
 
+  <aside class="gv-dock" id="dock" aria-label="Running in the background" hidden>
+    <button class="gv-dock-head" id="dockHead" aria-expanded="true"><span class="gv-spin" id="dockSpin" aria-hidden="true"></span><span id="dockTitle" style="flex:1;text-align:left"></span><svg class="gv-dock-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div id="dockList" role="list"></div>
+  </aside>
   <div class="panel" id="panel">
-    <div class="panel-head">
-      <span class="crumb"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg>V.A.L · <span id="crumbPage">Projects</span></span>
-      <span class="dev" id="headDevice"></span>
-      <span></span>
-    </div>
 
   <!-- ================= Projects ================= -->
   <main class="page" id="page-projects"></main>
@@ -64,7 +47,7 @@
     <header class="page-head">
       <div>
         <h1>Downloader</h1>
-        <p>Save videos and audio from YouTube, Facebook and many more sites.</p>
+        <p>Save videos and audio from YouTube, Facebook and many more sites, or keep a whole web page.</p>
       </div>
       <span class="pill-chip" id="queueChip" hidden><span class="dot w"></span><span id="queueCount"></span></span>
     </header>
@@ -72,7 +55,7 @@
     <form class="linkbar glass" id="linkForm" autocomplete="off">
       <label for="url">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B79CF0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
-        <input id="url" placeholder="Paste a video link: YouTube, Facebook, and more" aria-label="Video link" spellcheck="false">
+        <input id="url" placeholder="Paste a link: a video, a playlist, a channel or any web page" aria-label="Link" spellcheck="false">
       </label>
       <button type="button" class="btn" id="pasteBtn">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="4" rx="1.5"/><path d="M7 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1"/></svg>Paste
@@ -87,6 +70,7 @@
         <button class="btn small ghost" id="clearBtn">Clear finished</button>
       </div>
       <div id="queue"></div>
+      <div id="pageJobs"></div>
     </section>
   </main>
 
@@ -143,9 +127,13 @@
         <div class="flist" id="shItems"></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button class="btn small ghost" id="shFolder">Add a folder</button>
-          <button class="btn small ghost" id="shTextBtn">Send text or a link instead</button>
+          <button class="btn small ghost" id="shTextBtn" aria-expanded="false" aria-controls="shTextBox">Send text</button>
           <span style="flex:1"></span>
           <button class="btn small ghost" id="shClearItems" hidden>Clear</button>
+        </div>
+        <div class="gv-textbox" id="shTextBox" hidden>
+          <label><span class="gv-lbl">Text or link to send</span><textarea class="text-in" id="shTextIn" rows="5" placeholder="Type or paste here"></textarea></label>
+          <div class="gv-actions"><span class="gv-meta" id="shTextHint" style="flex:1 1 200px">Becomes a Word file in the list above</span><button class="btn small ghost" id="shTextCancel">Cancel</button><button class="btn small primary" id="shTextAdd">Add as Word file</button></div>
         </div>
       </section>
 
@@ -186,11 +174,12 @@
       <div>
         <h1>Extractor</h1>
         <p>Pull the text out of images, or turn a scanned form into a document you can edit. Runs on this PC.</p>
+        <p class="gv-meta" style="margin-top:6px;font-size:13px">Want the text and pictures from a web page instead? <button class="linkbtn" id="exSavePage">Save a web page</button></p>
       </div>
       <button class="btn small" id="exLangBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.3 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.3-3.8-8.5s1.2-6.1 3.8-8.5z"/></svg><span>Reads: <span id="exLangSum">English</span></span></button>
     </header>
     <div class="ex-setup glass" id="exSetup" hidden>
-      <div><b>Tesseract isn't installed yet</b><span>The Extractor reads text with Tesseract, a free text-recognition program. V.A.L installs its own copy.</span></div>
+      <div><b>Tesseract isn't installed yet</b><span>The Extractor reads text with Tesseract, a free text-recognition program. Guinevere installs its own copy.</span></div>
       <button class="btn primary" id="exInstall">Install Tesseract</button>
     </div>
     <button class="dropzone" id="exDrop" aria-label="Choose images to read, or drag and drop them here">
@@ -208,111 +197,234 @@
     </section>
   </main>
 
-  <!-- ================= Settings ================= -->
-  <main class="page" id="page-settings" hidden>
+  <!-- ================= Papers ================= -->
+  <main class="page" id="page-papers" hidden>
     <header class="page-head">
       <div>
-        <h1>Settings</h1>
-        <p>Shared by every V.A.L module.</p>
+        <h1>Papers</h1>
+        <p>Search research papers by topic and download the free, legal copies.</p>
       </div>
     </header>
+    <form class="gv-box" id="ppForm" role="search" autocomplete="off" onsubmit="return false">
+      <span class="gv-ic" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></span>
+      <input id="ppQuery" class="gv-bare" aria-label="Topic, title, author or DOI" placeholder="A topic, a title, an author or a DOI" spellcheck="false">
+      <button type="submit" class="btn primary" id="ppSearchBtn">Search</button>
+    </form>
+    <div class="gv-filters">
+      <div class="gv-filter"><span class="gv-lbl" id="ppYearsL">Years</span><div class="vs-seg" role="radiogroup" aria-labelledby="ppYearsL" id="ppYears"></div></div>
+      <div class="gv-filter"><span class="gv-lbl" id="ppSortL">Sort by</span><div class="vs-seg" role="radiogroup" aria-labelledby="ppSortL" id="ppSort"></div></div>
+      <label class="gv-filter" style="cursor:pointer"><button class="switch" role="switch" id="ppFree" aria-checked="false" aria-label="Free copies only"></button><span class="gv-lbl">Free copies only</span></label>
+    </div>
+    <div class="error" id="ppError" hidden></div>
+    <section class="section glass" aria-labelledby="pp-res" id="ppResults" hidden>
+      <div class="section-head" style="align-items:baseline;flex-wrap:wrap">
+        <h2 id="pp-res" style="font-size:16px"></h2>
+        <span class="gv-inline"><span class="gv-meta">From OpenAlex, with free copies from arXiv, PubMed Central, publishers and authors</span><button class="gv-ai sm" id="ppWords" data-ai="pp"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Suggest search words</button></span>
+      </div>
+      <div class="gv-chips" id="ppWordChips" hidden></div>
+      <div id="ppList"></div>
+      <button class="btn small ghost" id="ppMore" style="align-self:center" hidden>Show 20 more</button>
+      <p class="gv-meta" style="margin:6px 0 0">No free copy? Ask your university library, or email the author: they almost always send one.</p>
+    </section>
+    <section class="section glass" aria-labelledby="pp-dl-h" id="ppDownloads" hidden>
+      <div class="section-head"><h2 id="pp-dl-h" style="font-size:16px">Downloads</h2><button class="btn small ghost" id="ppClearDl">Clear finished</button></div>
+      <div id="ppDlList"></div>
+    </section>
+    <div class="gv-bar" id="ppBar" role="region" aria-label="Selected papers" hidden>
+      <span style="flex:1;min-width:0"><b id="ppSelText"></b> <span class="gv-meta" id="ppSelWhere"></span></span>
+      <button class="btn ghost" id="ppClearSel">Clear</button>
+      <button class="btn primary" id="ppDownload"></button>
+    </div>
+  </main>
 
-    <div class="set-split">
-      <nav class="set-nav" aria-label="Settings sections">
-        <button class="set-tab" data-set-sec="gen" aria-current="false">
-          <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
-          <span class="set-txt"><span class="set-name">General</span><span class="set-sum" id="genSum"></span></span>
+  <!-- ================= Faceclaims ================= -->
+  <main class="page" id="page-faceclaims" hidden>
+    <header class="page-head">
+      <div>
+        <h1>Faceclaims</h1>
+        <p>Describe a look and get actors and actresses who match it, for roleplay faceclaims.</p>
+      </div>
+      <span class="vs-chip" id="fcConn" hidden><span class="gv-dot ok" aria-hidden="true"></span>ChatGPT connected</span>
+    </header>
+    <div class="gv-callout" id="fcSignIn" hidden>
+      <span class="gv-ic big" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c4.7 0 8.5 3.3 8.5 7.5s-3.8 7.5-8.5 7.5c-1 0-2-.1-2.9-.4L5 20l1-3.7C4.5 14.9 3.5 13 3.5 11c0-4.2 3.8-7.5 8.5-7.5z"/></svg></span>
+      <div style="flex:1 1 300px;min-width:0"><b id="fcSignTitle">Faceclaims uses your ChatGPT plan</b><div class="gv-meta" id="fcSignText" style="margin-top:3px">Sign in once. Guinevere only sends the look you describe here, and stops when your limit is reached.</div></div>
+      <button class="btn primary" id="fcSignBtn">Sign in with ChatGPT</button>
+    </div>
+    <section class="section glass" aria-labelledby="fc-look">
+      <h2 id="fc-look" style="font-size:16px;margin:0 0 4px">The look</h2>
+      <div class="gv-row top"><span class="gv-lbl gv-rowl">Gender</span><div class="gv-rowr"><div class="gv-chips" role="radiogroup" aria-label="Gender" id="fcGender"></div></div></div>
+      <div class="gv-row top"><span class="gv-lbl gv-rowl">Age</span><div class="gv-rowr"><div class="gv-chips" role="radiogroup" aria-label="Age" id="fcAge"></div><span class="gv-meta">Adults only: Guinevere never suggests anyone under 18, going by their real date of birth.</span></div></div>
+      <div class="gv-row top"><span class="gv-lbl gv-rowl">Hair</span><div class="gv-rowr"><div class="gv-chips" role="group" aria-label="Hair" id="fcHair"></div><span class="gv-meta">Pick more than one if any of them would do.</span></div></div>
+      <div class="gv-row top"><span class="gv-lbl gv-rowl">Eyes</span><div class="gv-rowr"><div class="gv-chips" role="group" aria-label="Eyes" id="fcEyes"></div></div></div>
+      <div class="gv-row top"><span class="gv-lbl gv-rowl">Anything else</span><div class="gv-rowr gv-two"><input class="text-in" id="fcHeritage" aria-label="Heritage" placeholder="Heritage, if it matters: South Asian, Irish…"><input class="text-in" id="fcExtra" aria-label="Other details" placeholder="freckles, soft smile, tall…"></div></div>
+      <div class="gv-actions">
+        <span class="gv-meta" style="flex:1 1 260px">Suggestions come from ChatGPT and are checked on Wikidata. Hair is often dyed for roles, so check photos before you pick.</span>
+        <div class="vs-seg" role="radiogroup" aria-label="How many" id="fcCount"></div>
+        <button class="btn primary" id="fcFind"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Find faceclaims</button>
+      </div>
+      <div class="error" id="fcError" hidden></div>
+    </section>
+    <section class="section glass" aria-labelledby="fc-prog" id="fcProgress" hidden>
+      <h2 id="fc-prog" style="font-size:16px;margin:0">Finding faceclaims</h2>
+      <div class="gv-steps" id="fcSteps" role="status" aria-live="polite"></div>
+      <button class="btn small ghost" data-gpt-stop="fc" style="align-self:flex-start">Stop</button>
+    </section>
+    <section class="section glass" aria-labelledby="fc-res" id="fcResults" hidden>
+      <div class="section-head" style="align-items:baseline;flex-wrap:wrap"><h2 id="fc-res" style="font-size:16px"></h2><span class="gv-meta" id="fcSummary"></span></div>
+      <div class="gv-grid" id="fcGrid"></div>
+    </section>
+    <section class="section glass" aria-labelledby="fc-saved-h" id="fcSavedSec" hidden>
+      <div class="section-head"><h2 id="fc-saved-h" style="font-size:16px">Saved</h2></div>
+      <div class="gv-grid" id="fcSaved"></div>
+    </section>
+  </main>
+
+  <!-- ================= Settings ================= -->
+  <main class="page" id="page-settings" hidden>
+    <header class="page-head vs-pagehead">
+      <div>
+        <h1>Settings</h1>
+        <p id="setWhere">Kept on this PC only. Every change saves as you make it.</p>
+      </div>
+      <span class="vs-saved" role="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>All changes saved</span>
+    </header>
+
+    <div class="vs-wrap">
+      <nav class="vs-panel vs-nav" aria-label="Settings sections">
+        <label class="vs-search">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+          <input id="setSearch" placeholder="Search settings" aria-label="Search settings" spellcheck="false" autocomplete="off">
+        </label>
+        <button class="vs-item" data-set-sec="gen" aria-current="false">
+          <span class="vs-tile" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
+          <span class="vs-txt"><span class="vs-name">General</span><span class="vs-sum" id="genSum"></span></span>
         </button>
-        <button class="set-tab" data-set-sec="sh" aria-current="false">
-          <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg></span>
-          <span class="set-txt"><span class="set-name">Share (LocalSend)</span><span class="set-sum" id="shSum"></span></span>
+        <button class="vs-item" data-set-sec="sh" aria-current="false">
+          <span class="vs-tile" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg></span>
+          <span class="vs-txt"><span class="vs-name">Share (LocalSend)</span><span class="vs-sum" id="shSum"></span></span>
         </button>
-        <button class="set-tab" data-set-sec="tl" aria-current="false">
-          <span class="set-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.4-.4-2.6z"/></svg></span>
-          <span class="set-txt"><span class="set-name">Tools &amp; updates</span><span class="set-sum" id="tlSum"></span></span><span class="set-badge" id="tlBadge" hidden></span>
+        <button class="vs-item" data-set-sec="ai" aria-current="false">
+          <span class="vs-tile" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c4.7 0 8.5 3.3 8.5 7.5s-3.8 7.5-8.5 7.5c-1 0-2-.1-2.9-.4L5 20l1-3.7C4.5 14.9 3.5 13 3.5 11c0-4.2 3.8-7.5 8.5-7.5z"/></svg></span>
+          <span class="vs-txt"><span class="vs-name">ChatGPT</span><span class="vs-sum" id="aiSum"></span></span>
         </button>
+        <button class="vs-item" data-set-sec="tl" aria-current="false">
+          <span class="vs-tile" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.4-.4-2.6z"/></svg></span>
+          <span class="vs-txt"><span class="vs-name">Tools &amp; updates</span><span class="vs-sum" id="tlSum"></span></span><span class="vs-chip vs-badge" id="tlBadge" hidden></span>
+        </button>
+        <p class="vs-nomatch" id="setNoMatch" hidden></p>
       </nav>
 
-      <div class="set-panes">
-
-      <section class="set-card" data-set-pane="gen" aria-labelledby="gen-h" hidden>
-        <div class="set-head">
-          <span class="set-ic on" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
-          <div class="set-head-t"><h2 id="gen-h">General</h2><p>Where V.A.L saves things, its own files, and how it looks.</p></div>
+      <div class="vs-panel vs-main">
+      <section data-set-pane="gen" aria-labelledby="gen-h" hidden>
+        <div class="vs-head">
+          <span class="vs-tile big" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></span>
+          <div class="vs-head-t"><h2 id="gen-h">General</h2><p>Where Guinevere saves things, its own files, and how it looks.</p></div>
         </div>
-        <div class="set-body">
-          <h3 class="sx-part">Downloads</h3>
-          <div>
-            <div class="sx-cap" id="dlCap">Download folder</div>
-            <div class="sx-pathline">
-              <button class="sx-field sx-path" id="dlPathBox" aria-labelledby="dlCap" title="Choose another folder"><span class="p" id="dlPath"></span></button>
-              <button class="sx-icbtn" id="browseBtn" aria-label="Browse for a folder" title="Browse"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z"/></svg></button>
-              <button class="sx-icbtn acc" id="openDlBtn" aria-label="Open the download folder" title="Open"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
+        <div class="vs-body">
+            <span class="vs-group">Downloads</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Download folder</div><div class="vs-rd">Everything Guinevere downloads, splits or receives goes here.</div></div>
+              <div class="vs-rc"><button class="vs-field vs-path" id="dlPathBox" title="Choose another folder" style="width:300px"><span class="p" id="dlPath"></span></button><button class="vb ic" id="browseBtn" aria-label="Browse for a folder" title="Browse"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z"/></svg></button><button class="vb ic" id="openDlBtn" aria-label="Open the download folder" title="Open"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button></div>
             </div>
-          </div>
-          <div class="sx-row">
-            <div class="sx-label"><div class="sx-title">A subfolder for each module</div><div class="sx-sub">e.g. Downloads\Downloader</div></div>
-            <button class="switch" role="switch" id="subSwitch" aria-checked="true" aria-label="A subfolder for each module"></button>
-          </div>
-          <div class="sx-row">
-            <label class="sx-label" for="subLangs"><div class="sx-title">Subtitle languages</div><div class="sx-sub">When Subtitles is on, e.g. en or en,bn</div></label>
-            <input class="sx-field" id="subLangs" style="flex:0 0 96px" spellcheck="false">
-          </div>
-          <h3 class="sx-part sep">V.A.L’s files and look</h3>
-          <div>
-            <div class="sx-cap">Data folder (tools, models, caches)</div>
-            <div class="sx-pathline">
-              <div class="sx-field sx-path"><span class="p" id="dataPath"></span></div>
-              <button class="sx-icbtn acc" id="openDataBtn" aria-label="Open the data folder" title="Open"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">A subfolder for each module</div><div class="vs-rd">Keeps modules apart, e.g. Downloads\Downloader, Downloads\Papers and Downloads\Pages.</div></div>
+              <div class="vs-rc"><button class="switch" role="switch" id="subSwitch" aria-checked="true" aria-label="A subfolder for each module"></button></div>
             </div>
-            <div class="sx-sub" style="margin-top:6px">Nothing is kept on C:. Pip, Deno and model caches live here too.</div>
-          </div>
-          <div class="sx-row">
-            <div class="sx-label"><div class="sx-title">Reduce visual effects</div><div class="sx-sub">No blur, glows, stars or animations</div></div>
-            <button class="switch" role="switch" id="liteSwitch" aria-checked="false" aria-label="Reduce visual effects"></button>
-          </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Subtitle languages</div><div class="vs-rd">Used when Subtitles is on. Separate with commas, e.g. en or en,bn.</div></div>
+              <div class="vs-rc"><input class="vs-field" id="subLangs" aria-label="Subtitle languages" spellcheck="false" style="width:120px"></div>
+            </div>
+            <span class="vs-group">Guinevere’s files and look</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Data folder</div><div class="vs-rd">Tools, Whisper models and caches. Nothing is kept on C:. Moved it yourself? Choose the new spot here.</div></div>
+              <div class="vs-rc"><div class="vs-field vs-path" style="width:300px"><span class="p" id="dataPath"></span></div><button class="vb ic" id="browseDataBtn" aria-label="Choose the data folder" title="Browse"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.5l2 2.5H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z"/></svg></button><button class="vb ic" id="openDataBtn" aria-label="Open the data folder" title="Open"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Sound when something finishes</div><div class="vs-rd">A soft ding when a download, split, save or ChatGPT answer finishes while you're on another page.</div></div>
+              <div class="vs-rc"><button class="vb" id="dingPlay">Play</button><button class="switch" role="switch" id="dingSwitch" aria-checked="true" aria-label="Sound when something finishes"></button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Reduce visual effects</div><div class="vs-rd">Turns off glows and animations. Helps on slower PCs.</div></div>
+              <div class="vs-rc"><button class="switch" role="switch" id="liteSwitch" aria-checked="false" aria-label="Reduce visual effects"></button></div>
+            </div>
         </div>
       </section>
-      <section class="set-card" data-set-pane="sh" aria-labelledby="sh-h" hidden>
-        <div class="set-head">
-          <span class="set-ic on" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg></span>
-          <div class="set-head-t"><h2 id="sh-h">Share (LocalSend)</h2><p>How this PC appears to nearby devices.</p></div>
+      <section data-set-pane="sh" aria-labelledby="sh-h" hidden>
+        <div class="vs-head">
+          <span class="vs-tile big" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13m0 0l-3.5-3.5M17 9l-3.5 3.5M20 15H7m0 0l3.5-3.5M7 15l3.5 3.5"/></svg></span>
+          <div class="vs-head-t"><h2 id="sh-h">Share (LocalSend)</h2><p>How this PC appears to phones and computers nearby.</p></div>
         </div>
-        <div class="set-body">
-          <div class="sx-row">
-            <label class="sx-label" for="shAlias"><div class="sx-title">Name others see</div></label>
-            <input class="sx-field" id="shAlias" style="flex:0 1 180px" maxlength="40" spellcheck="false">
-          </div>
-          <div class="sx-row">
-            <div class="sx-label"><div class="sx-title">Visible when V.A.L starts</div></div>
-            <button class="switch" role="switch" id="shStart" aria-checked="true" aria-label="Visible on the network when V.A.L starts"></button>
-          </div>
-          <div class="sx-row">
-            <div class="sx-label"><div class="sx-title">Ask for a PIN</div><div class="sx-sub">Senders must type it first</div></div>
-            <span id="shPinRow" hidden><input class="sx-field sx-pin" id="shPin" inputmode="numeric" maxlength="12" aria-label="PIN"></span>
-            <button class="switch" role="switch" id="shPinSw" aria-checked="false" aria-label="Ask for a PIN before receiving"></button>
-          </div>
-          <div class="sx-row">
-            <div class="sx-label"><div class="sx-title">Auto-accept my devices</div><div class="sx-sub">Skips Accept / Decline for them <button class="linkbtn" id="shForget" hidden></button></div></div>
-            <button class="switch" role="switch" id="shAuto" aria-checked="true" aria-label="Accept automatically from my devices"></button>
-          </div>
-          <div class="sx-foot">Saves to <span id="shFolderPath"></span> · port <span id="shPort" style="font-variant-numeric:tabular-nums">53317</span> · <span id="shProto">encrypted</span></div>
+        <div class="vs-body">
+            <span class="vs-group">This PC</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Name others see</div><div class="vs-rd">Shown in LocalSend on your other devices.</div></div>
+              <div class="vs-rc"><input class="vs-field" id="shAlias" aria-label="Name others see" maxlength="40" spellcheck="false" style="width:220px"></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Visible when Guinevere starts</div><div class="vs-rd">Turn it off to stay hidden until you switch Share on yourself.</div></div>
+              <div class="vs-rc"><button class="switch" role="switch" id="shStart" aria-checked="true" aria-label="Visible on the network when Guinevere starts"></button></div>
+            </div>
+            <span class="vs-group">Receiving</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Ask for a PIN</div><div class="vs-rd">Senders must type it before anything arrives.</div></div>
+              <div class="vs-rc"><span id="shPinRow" hidden><input class="vs-field" id="shPin" inputmode="numeric" maxlength="12" aria-label="PIN" style="width:110px;letter-spacing:0.18em;font-weight:600"></span><button class="switch" role="switch" id="shPinSw" aria-checked="false" aria-label="Ask for a PIN before receiving"></button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Auto-accept my devices</div><div class="vs-rd">Devices you marked “Always accept” skip the Accept / Decline step. <button class="linkbtn" id="shForget" hidden></button></div></div>
+              <div class="vs-rc"><button class="switch" role="switch" id="shAuto" aria-checked="true" aria-label="Accept automatically from my devices"></button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Received files</div><div class="vs-rd">Saved in their own folder, never over an existing file.</div></div>
+              <div class="vs-rc"><div class="vs-field vs-path" style="width:300px"><span class="p" id="shFolderPath"></span></div><button class="vb ic" id="openShFolderBtn" aria-label="Open the received files folder" title="Open"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg></button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Connection</div><div class="vs-rd">Other devices find this PC on your network through this port.</div></div>
+              <div class="vs-rc"><span class="vs-chip">Port <b id="shPort">53317</b></span><span class="vs-chip" id="shProto">Encrypted</span></div>
+            </div>
         </div>
       </section>
-
-
-      <section class="set-card wide" data-set-pane="tl" aria-labelledby="tl-h" hidden>
-        <div class="set-head">
-          <span class="set-ic on" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.4-.4-2.6z"/></svg></span>
-          <div class="set-head-t"><h2 id="tl-h">Tools &amp; updates</h2><p>V.A.L’s modules rely on these. V.A.L checks them by itself every few hours.</p></div>
-          <div class="set-head-x">
-            <span id="checkedText" style="color:var(--muted);font-size:13px"></span>
-            <button class="btn primary" id="checkBtn">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg>Check all
-            </button>
+      <section data-set-pane="ai" aria-labelledby="ai-h" hidden>
+        <div class="vs-head">
+          <span class="vs-tile big" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c4.7 0 8.5 3.3 8.5 7.5s-3.8 7.5-8.5 7.5c-1 0-2-.1-2.9-.4L5 20l1-3.7C4.5 14.9 3.5 13 3.5 11c0-4.2 3.8-7.5 8.5-7.5z"/></svg></span>
+          <div class="vs-head-t"><h2 id="ai-h">ChatGPT</h2><p>Adds ChatGPT where it makes a module better, and powers Faceclaims. Nothing is sent until you sign in.</p></div>
+        </div>
+        <div class="vs-body">
+            <span class="vs-group">Account</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">Sign in with ChatGPT</div><div class="vs-rd" id="aiDesc">Uses your ChatGPT Plus or Pro plan. No API key needed.</div></div>
+              <div class="vs-rc" id="aiAccount"></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">How much it may use</div><div class="vs-rd">Set Guinevere’s weekly limit in ChatGPT, under Settings › Usage. It shares your plan with ChatGPT itself.</div></div>
+              <div class="vs-rc"><button class="vb" id="aiUsage">Open ChatGPT usage</button></div>
+            </div>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">When the limit is reached</div><div class="vs-rd">Guinevere stops and tells you. It never spends paid ChatGPT credits.</div></div>
+              <div class="vs-rc"><span class="vs-chip">Stops · no paid credits</span></div>
+            </div>
+            <span class="vs-group">What may use it</span>
+            <p class="vs-rd" style="margin:10px 0 2px">Each one adds a ChatGPT button to that module. Nothing is sent until you press it.</p>
+            <div id="aiFeatures"></div>
+            <span class="vs-group">Privacy</span>
+            <div class="vs-row">
+              <div class="vs-rl"><div class="vs-rt">What gets sent</div><div class="vs-rd">Only what you send from a ChatGPT button: the text, transcript or picture it names. Your other files stay on this PC, and Guinevere can’t see your ChatGPT chats or memories. The sign-in is kept in Guinevere’s data folder.</div></div>
+            </div>
+        </div>
+      </section>
+      <section data-set-pane="tl" aria-labelledby="tl-h" hidden>
+        <div class="vs-head">
+          <span class="vs-tile big" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.4-.4-2.6z"/></svg></span>
+          <div class="vs-head-t"><h2 id="tl-h">Tools &amp; updates</h2><p>Guinevere’s modules rely on these. Guinevere checks them by itself every few hours.</p></div>
+          <div class="vs-head-x">
+            <span id="checkedText" style="color:#A9A4BC;font-size:13px"></span>
+            <button class="vb main" id="checkBtn"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/></svg>Check all</button>
           </div>
         </div>
-        <div id="toolRows" class="tool-list" aria-label="Tools"></div>
+        <div class="vs-body">
+            <span class="vs-group">Installed tools</span>
+            <div id="toolRows" class="vs-tools" aria-label="Tools"></div>
+        </div>
       </section>
       </div>
     </div>
@@ -325,10 +437,39 @@
 <div class="overlay" id="exOverlay" hidden></div>
 <div class="overlay" id="exLangOverlay" hidden></div>
 
+<!-- ================= Save page pop-up ================= -->
+<div class="overlay" id="pageOverlay" hidden>
+  <section class="dialog form-look" role="dialog" aria-modal="true" aria-labelledby="pg-h" id="pageDialog">
+    <div class="f-head"><div><h2 id="pg-h">Save this page</h2><p class="sub" id="pgWhy">This link has no video, so Guinevere can keep the page itself: its text and its pictures.</p></div><button class="close" data-close="page" aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="pg-preview">
+      <div class="pg-letter" id="pgLetter" aria-hidden="true">W</div>
+      <div style="flex:1;min-width:0"><div class="gv-meta" id="pgSite"></div><div class="pg-title" id="pgTitle"></div><div class="gv-meta" id="pgStats"></div></div>
+    </div>
+    <div class="pg-block"><span class="gv-lbl">What to keep</span>
+      <div class="gv-chips">
+        <button class="gv-chip" id="pgText" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5zM9 12h6M9 15.5h6"/></svg>Text, as a Word file</button>
+        <button class="gv-chip" id="pgPics" aria-pressed="true"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9.5h.01"/></svg>Pictures, in their own folder</button>
+        <button class="gv-chip" id="pgSum" aria-pressed="false" data-ai="pg"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg> A short summary at the top</button>
+      </div>
+    </div>
+    <div>
+      <div class="gv-row"><div class="vs-rl"><div class="vs-rt">Leave out small pictures</div><div class="vs-rd">Skips icons, logos and tracking pixels. The biggest version of each picture is kept.</div></div><div class="vs-seg" role="radiogroup" aria-label="Leave out pictures smaller than" id="pgMin"></div></div>
+      <div class="gv-row"><div class="vs-rl"><div class="vs-rt">Mark where each picture was</div><div class="vs-rd">Adds “[picture 3]” in the text, matching the file names in the pictures folder.</div></div><button class="switch" role="switch" id="pgMark" aria-checked="true" aria-label="Mark where each picture was"></button></div>
+      <div class="gv-row"><div class="vs-rl"><div class="vs-rt">Let the page load fully first</div><div class="vs-rd">For sites like Threads or Instagram that build the page as it opens. A few seconds slower.</div></div><button class="switch" role="switch" id="pgFull" aria-checked="false" aria-label="Let the page load fully first"></button></div>
+    </div>
+    <div class="pg-fold">
+      <label style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:6px"><span class="gv-lbl">Folder name</span><input class="text-in" id="pgFolder" spellcheck="false" aria-describedby="pgFoldHint"><span class="gv-meta" id="pgFoldHint">Site name, then the page. If the folder already exists, a number is added.</span></label>
+      <div class="pg-tree" aria-label="What the folder will hold" id="pgTree"></div>
+    </div>
+    <div class="error" id="pgError" hidden></div>
+    <div class="dialog-foot"><button class="btn ghost" data-close="page">Cancel</button><button class="btn primary" id="pgSave"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Save page</button></div>
+  </section>
+</div>
+
 <!-- ================= Look-up pop-up ================= -->
 <div class="overlay" id="lookupOverlay" hidden>
   <section class="dialog form-look" role="dialog" aria-modal="true" aria-labelledby="dl-h" id="lookupDialog">
-    <div class="f-head"><div><h2 id="dl-h">Download options</h2><div class="sub">Choose what to save, then press Download.</div></div><button class="close" data-close="lookup" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="f-head"><div><h2 id="dl-h">Download options</h2><div class="sub">Choose what to save, then press Download. <button class="linkbtn" id="lkSavePage">Save the web page instead</button></div></div><button class="close" data-close="lookup" aria-label="Close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="info" id="infoBlock"></div>
     <label class="namerow" for="dlName">
       <span class="namelabel" id="dlNameLabel">File name</span>
@@ -400,7 +541,7 @@
         <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px">or
           <input id="sizeCustom" inputmode="numeric" aria-label="Custom size in MB" class="mini-input"> MB</label>
       </div>
-      <div class="sub" style="margin:10px 0 14px">Parts end on keyframes, so their sizes vary a little. V.A.L checks every part and splits again if one comes out too big.</div>
+      <div class="sub" style="margin:10px 0 14px">Parts end on keyframes, so their sizes vary a little. Guinevere checks every part and splits again if one comes out too big.</div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
         <span id="sizeSummary" style="font-family:var(--display);font-size:16px;font-weight:600"></span>
         <span id="sizeSub" class="sub" style="margin:0"></span>
@@ -410,6 +551,8 @@
     </div>
 
     <div id="manualPane" hidden>
+      <div class="gv-inline" data-ai="sp" style="margin-bottom:12px"><button class="gv-ai" id="spGpt" title="Uses ChatGPT: reads the transcript and marks where the topic changes"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span id="spGptLbl">Suggest cut points</span></button><span class="gv-meta" id="spGptNote">Marks where the topic changes, using the transcript (Whisper makes one first if there isn’t one). Move or delete any mark.</span></div>
+      <div class="gv-stepbox" id="spProgress" hidden style="margin-bottom:12px"><div class="gv-steps" id="spSteps" role="status" aria-live="polite"></div><button class="btn small ghost" data-gpt-stop="sp" style="align-self:flex-start">Stop</button></div>
       <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:stretch">
         <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:10px">
           <div class="preview">
@@ -450,7 +593,7 @@
       <span class="sub" style="margin:0">Save to</span>
       <div class="segment" role="group" aria-label="Where to save the parts">
         <button data-save="next" aria-pressed="true">Next to the original</button>
-        <button data-save="val" aria-pressed="false">V.A.L folder</button>
+        <button data-save="val" aria-pressed="false">Guinevere folder</button>
       </div>
       <span id="savePath" class="sub" style="flex:1 1 200px;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
       <button class="btn primary big" id="splitGo"></button>
@@ -509,9 +652,9 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="tip" id="tip" role="tooltip" hidden></div>
 
-<script src="sky.js?v=202612162230"></script>
-<script src="app.js?v=202612162230"></script>
-<script src="projects.js?v=202612162230"></script>
-<script src="extractor.js?v=202612162230"></script>
+<script src="app.js?v=202612191200"></script>
+<script src="projects.js?v=202612191200"></script>
+<script src="extractor.js?v=202612191200"></script>
+<script src="more.js?v=202612191200"></script>
 </body>
 </html>

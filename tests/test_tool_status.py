@@ -1,4 +1,4 @@
-"""Tool check results survive a restart, and V.A.L checks by itself in the background."""
+"""Tool check results survive a restart, and Guinevere checks by itself in the background."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -69,7 +69,7 @@ def test_recent_check_only_rechecks_tools_that_changed(tools, monkeypatch):
     a = api_mod.Api()
     a.check_tools()
     before = {k: t.checks for k, t in tools.items()}
-    tools["ytdlp"].version = "2026.12.12"           # updated outside V.A.L since the last check
+    tools["ytdlp"].version = "2026.12.12"           # updated outside Guinevere since the last check
     monkeypatch.setattr(api_mod.time, "sleep", lambda s: (_ for _ in ()).throw(StopIteration) if s > 60 else None)
     with pytest.raises(StopIteration):
         a._auto_check_loop()

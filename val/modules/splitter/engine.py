@@ -26,7 +26,7 @@ from val.tools.components import find_tool
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # ffmpeg runs at "below normal" priority on Windows, so a split never makes the rest of the PC
-# (or V.A.L's window) feel sluggish; when nothing else needs the CPU it still runs at full speed.
+# (or Guinevere's window) feel sluggish; when nothing else needs the CPU it still runs at full speed.
 _BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 _FLAGS = _NO_WINDOW | _BELOW_NORMAL
 SAFETY = 0.95          # aim a little under the limit, since cuts land on keyframes

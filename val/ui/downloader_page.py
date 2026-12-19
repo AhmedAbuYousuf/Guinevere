@@ -349,7 +349,7 @@ class DownloaderPage(ttk.Frame):
     def download(self) -> None:
         url = self.url.get().strip()
         if not url:
-            messagebox.showinfo("V.A.L", "Paste a link first.", parent=self)
+            messagebox.showinfo("Guinevere", "Paste a link first.", parent=self)
             return
         if not self.info or self.info.url != url:
             self.look_up(then_download=True)
@@ -359,7 +359,7 @@ class DownloaderPage(ttk.Frame):
             validate(o)
             Path(o.output_dir).mkdir(parents=True, exist_ok=True)
         except (OptionsError, OSError) as e:
-            messagebox.showerror("V.A.L", str(e), parent=self)
+            messagebox.showerror("Guinevere", str(e), parent=self)
             return
         self._remember(o)
         self.opts = o

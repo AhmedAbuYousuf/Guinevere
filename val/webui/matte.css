@@ -1,4 +1,4 @@
-/* V.A.L — matte. Loaded after app.css: matte cards with the glass look only on hover, a full-height
+/* Guinevere — matte. Loaded after app.css: matte cards with the glass look only on hover, a full-height
    sidebar, and one big panel that overlaps it and fades from opaque (left) to see-through (right). */
 :root {
   --emerald: #C9B6F5; --emerald-text: #DCCDFC;          /* wisteria and black: no green in the UI */

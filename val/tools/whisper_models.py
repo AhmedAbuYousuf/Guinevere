@@ -1,4 +1,4 @@
-"""Download, list and delete Whisper models in V.A.L's models folder.
+"""Download, list and delete Whisper models in Guinevere's models folder.
 
 Using a model later:
     from faster_whisper import WhisperModel

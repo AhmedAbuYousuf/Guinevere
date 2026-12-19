@@ -1,4 +1,4 @@
-/* V.A.L web UI. Talks to Python through window.pywebview.api (see val/app/api.py). */
+/* Guinevere web UI. Talks to Python through window.pywebview.api (see val/app/api.py). */
 "use strict";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -60,7 +60,21 @@ async function call(name, ...args) {
 function bgImg(url) { return url ? `background-image:url('${esc(url)}')` : ""; }
 
 /* ------------------------------------------------------------------ navigation */
-const PAGE_NAMES = { projects: "Projects", downloader: "Downloader", splitter: "Splitter", share: "Share", extractor: "Extractor", settings: "Settings" };
+const PAGE_NAMES = { projects: "Projects", downloader: "Downloader", splitter: "Splitter", share: "Share", extractor: "Extractor", papers: "Papers", faceclaims: "Faceclaims", settings: "Settings" };
+const CRUMB = { root: null, tags: { share: "LocalSend", extractor: "Runs on this PC", papers: "Free, legal copies", faceclaims: "Uses ChatGPT" } };
+/* The bar across the top: "Guinevere › Downloader", or "Projects › Board name" inside a board.
+   Modules call setCrumb(text, back) for a page inside a page, and setCrumb() to undo it. */
+function setCrumb(sub, back, tag) {
+  CRUMB.root = sub ? back : null;
+  $("#crumbRoot").textContent = sub ? PAGE_NAMES[S.page] : "Guinevere";
+  $("#crumbPage").textContent = sub || PAGE_NAMES[S.page];
+  setCrumbTag(tag !== undefined ? tag : sub ? "" : CRUMB.tags[S.page] || "");
+}
+function setCrumbTag(text) {
+  const t = $("#crumbTag");
+  t.textContent = text || "";
+  t.hidden = !text;
+}
 function navigate(page) {
   if (!PAGE_NAMES[page]) page = "projects";
   $$(".nav-item[data-page]").forEach((b) => {
@@ -69,10 +83,11 @@ function navigate(page) {
     on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   });
   Object.keys(PAGE_NAMES).forEach((p) => ($(`#page-${p}`).hidden = page !== p));
-  $("#crumbPage").textContent = PAGE_NAMES[page];
   $("#panel").scrollTop = 0;
   if (S.page !== page && S.api) call("set_setting", "last_page", page);
   S.page = page;
+  setCrumb();
+  if (page === "downloader" && S.jobsData) setCrumbTag(queueTag(S.jobsData));
   call("set_page", page);                    // so a file dropped on the window goes to this page's module
   if (page === "projects" && window.PJ) PJ.show();
   if (page === "extractor" && window.EX) EX.show();
@@ -80,6 +95,11 @@ function navigate(page) {
   if (page === "splitter" && SP.jobs) renderSplits(SP.jobs);
   if (page === "share") { SH.sig = {}; if (SH.data) renderShare(SH.data); }
   if (page === "settings") renderSettings();
+  if (window.MORE) MORE.show(page);
+}
+function queueTag(jobs) {
+  const n = jobs.filter((j) => j.state === "queued" || LIVE.includes(j.state)).length;
+  return n ? `${n} in the queue` : "";
 }
 
 /* ------------------------------------------------------------------ look up */
@@ -93,7 +113,11 @@ async function lookUp() {
   const res = await call("look_up", url);
   btn.disabled = false;
   btn.textContent = "Fetch";
-  if (!res.ok) { showError($("#lookupError"), res.error || "Couldn't look up that link."); return; }
+  if (!res.ok) {
+    // not a video, but a web page: offer to save the page itself
+    if (window.PG && /^https?:\/\//i.test(url) && PG.isPageError(res.error || "")) { PG.open(url); return; }
+    showError($("#lookupError"), res.error || "Couldn't look up that link."); return;
+  }
   S.info = res.info; S.url = url;
   S.clip = { from: "", to: "" };
   S.selected = new Set((S.info.entries || []).map((e) => e.index));
@@ -312,6 +336,7 @@ function renderQueue(jobs) {
   const active = jobs.filter((j) => j.state === "queued" || LIVE.includes(j.state)).length;
   $("#queueChip").hidden = !active;
   $("#queueCount").textContent = `${active} in queue`;
+  if (S.page === "downloader" && !CRUMB.root) setCrumbTag(queueTag(jobs));
   $$(".dl-count").forEach((el) => { el.hidden = !active; el.textContent = active; });
   if ($("#page-downloader").hidden) return;           // drawn when the page is opened
   renderList($("#queue"), jobs.map((j) => {
@@ -319,11 +344,12 @@ function renderQueue(jobs) {
     const showErr = S.showError.has(j.id) && !!j.error;
     return {
       key: j.id,
-      shape: JSON.stringify([j.state, j.is_playlist, v.open, showErr, j.has_files, j.title, j.label, j.thumbnail, j.items.length]),
+      shape: JSON.stringify([j.state, j.is_playlist, v.open, showErr, j.has_files, j.title, j.label, j.thumbnail, j.items.length, window.MORE ? MORE.summaryKey(j.id) : ""]),
       sig: JSON.stringify([v.status, j.fraction, v.meta, v.open ? j.items.map((i) => i.state).join() : ""]),
       html: () => {
         const actions = [];
         if (j.is_playlist) actions.push(`<button class="btn small" data-expand="${j.id}" aria-expanded="${v.open}">${v.open ? "Hide videos" : "Show videos"}${v.open ? ICON.up : ICON.down}</button>`);
+        if (j.state === "done" && window.MORE && MORE.canSummarise(j.id)) actions.push(MORE.summaryButton(j.id));
         if (j.has_files) actions.push(`<button class="btn green" data-show="${j.id}">Show file</button>`);
         if (j.state === "failed") actions.push(`<button class="btn red" data-why="${j.id}">Why did it fail?</button>`);
         else if (j.state === "done" && j.error) actions.push(`<button class="btn red" data-why="${j.id}">What failed?</button>`);
@@ -370,22 +396,47 @@ function renderQueue(jobs) {
 }
 
 /* ------------------------------------------------------------------ settings */
-const SET_SECS = ["gen", "sh", "tl"];
+const SET_SECS = ["gen", "sh", "ai", "tl"];
+const SET_WORDS = {
+  gen: "general downloads download folder subfolder module subtitles subtitle languages data folder caches files look appearance reduce visual effects blur animations",
+  sh: "share localsend name visible network pin auto-accept accept devices receive received files port encrypted connection phone",
+  ai: "chatgpt openai sign in login account plan usage limit weekly credits faceclaims privacy ai summary chapters cut points tasks explain",
+  tl: "tools updates yt-dlp ytdlp nightly stable deno ffmpeg tesseract whisper models model turbo transcribe graphics card gpu processor nvidia languages version check",
+};
+const SET_NAMES = { gen: "General", sh: "Share LocalSend", ai: "ChatGPT", tl: "Tools updates" };
+function setMatches(q) {
+  q = (q || "").trim().toLowerCase();
+  return SET_SECS.filter((k) => !q || (SET_NAMES[k] + " " + SET_WORDS[k]).toLowerCase().includes(q));
+}
 function renderSections() {
-  const cur = SET_SECS.includes(S.settings.settings_section) ? S.settings.settings_section : "gen";
-  $$("[data-set-sec]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.setSec === cur ? "page" : false)));
+  const q = S.setQuery || "";
+  const shown = setMatches(q);
+  let cur = SET_SECS.includes(S.settings.settings_section) ? S.settings.settings_section : "gen";
+  if (q.trim() && shown.length && !shown.includes(cur)) cur = shown[0];
+  $$("[data-set-sec]").forEach((b) => {
+    b.hidden = !shown.includes(b.dataset.setSec);
+    b.setAttribute("aria-current", b.dataset.setSec === cur ? "page" : "false");
+  });
   $$("[data-set-pane]").forEach((p) => { p.hidden = p.dataset.setPane !== cur; });
+  const nm = $("#setNoMatch");
+  nm.hidden = !!shown.length;
+  nm.textContent = `Nothing matches “${q.trim()}”. Try a word like folder, PIN or update.`;
   const st = S.settings, tools = Object.values(S.tools || {});
   const updates = tools.filter((t) => t.status === "update_available").length;
   const missing = tools.filter((t) => t.status === "not_installed" || t.status === "error").length;
-  $("#tlSum").textContent = !tools.length ? "Not checked yet" : missing ? `${missing} need${missing > 1 ? "" : "s"} attention`
-    : updates ? `${updates} of ${tools.length} need an update` : `All ${tools.length} up to date`;
+  const sums = {
+    gen: `${st.download_dir || "downloads"} · data on ${(st.data_folder || "").slice(0, 2) || "this PC"} · ` + (st.reduce_effects ? "effects reduced" : "full effects"),
+    sh: (st.share_visible_at_start ? "Visible" : "Hidden") + " at start · " + (st.share_pin_on ? "PIN on" : "no PIN"),
+    ai: window.MORE ? MORE.aiSummary() : "",
+    tl: !tools.length ? "Not checked yet" : missing ? `${missing} need${missing > 1 ? "" : "s"} attention`
+      : updates ? `${updates} of ${tools.length} need an update` : `All ${tools.length} up to date`,
+  };
+  for (const k of SET_SECS) $(`#${k}Sum`).textContent = q.trim() ? `Matches “${q.trim()}”` : sums[k];
   const badge = $("#tlBadge");
   badge.hidden = !(updates || missing);
   badge.classList.toggle("bad", !!missing);
   badge.textContent = missing ? `${missing} to fix` : `${updates} update${updates > 1 ? "s" : ""}`;
-  $("#shSum").textContent = (st.share_visible_at_start ? "Visible" : "Hidden") + " at start · " + (st.share_pin_on ? "PIN on" : "no PIN");
-  $("#genSum").textContent = `${st.download_dir || "downloads"} · data on ${(st.data_folder || "").slice(0, 2) || "this PC"} · ` + (st.reduce_effects ? "effects reduced" : "full effects");
+  $("#setWhere").textContent = `Kept on this PC only${st.data_folder ? `, in ${st.data_folder}` : ""}. Every change saves as you make it.`;
 }
 
 function renderShareSettings() {
@@ -402,7 +453,7 @@ function renderShareSettings() {
   $("#shFolderPath").textContent = st.share_folder || "";
   const d = SH.data || {};
   $("#shPort").textContent = d.port || 53317;
-  $("#shProto").textContent = d.protocol === "http" ? "not encrypted (install the cryptography package)" : "encrypted";
+  $("#shProto").textContent = d.protocol === "http" ? "Not encrypted (install the cryptography package)" : "Encrypted";
 }
 
 function renderSettings() {
@@ -480,16 +531,19 @@ function renderTools() {
       ? `<div class="actbox ${act.text === "Waiting to check" ? "waiting" : ""}" role="status" aria-live="polite">
            <div class="txt"><span class="ring" aria-hidden="true"></span><span>${esc(act.text)}</span></div>
            <div class="bar ${act.frac == null ? "busy" : ""}"><i style="--p:${(act.frac || 0).toFixed(3)}"></i></div></div>`
-      : `<div class="ver" title="Installed ${esc((r && r.installed) || "—")} · latest ${esc((r && r.latest) || "—")}">${ver}</div>`;
+      : `<div class="ver vs-chip" title="Installed ${esc((r && r.installed) || "—")} · latest ${esc((r && r.latest) || "—")}">${ver}</div>`;
     const msg = r && r.message ? `<div class="sub">${esc(r.message)}</div>` : "";
     const why = r && !r.can_update && ["update_available", "not_installed"].includes(status) ? `<div class="sub">${esc(r.why_not)}</div>` : "";
     const wide = key === "whisper";
     return `<div class="tool${wide ? " wide" : ""}">
       <div class="tool-main">
         <div class="tool-info">
-          <div class="name-line"><div class="tool-ic ${status}">${esc(name[0].toUpperCase())}</div><span class="name">${esc(name)}</span><span class="chip ${chip}">${esc(r ? r.status_text : "Not checked")}</span>${wide ? extra : ""}</div>
-          <div class="sub desc">${esc(desc)}</div>${msg}${why}
-          ${!wide && extra ? `<div class="tool-extra">${extra}</div>` : ""}
+          <div class="tool-ic ${status}" aria-hidden="true">${esc(name[0].toUpperCase())}</div>
+          <div class="tool-txt">
+            <div class="name-line"><span class="name">${esc(name)}</span><span class="chip ${chip}">${esc(r ? r.status_text : "Not checked")}</span>${wide ? extra : ""}</div>
+            <div class="sub desc">${esc(desc)}</div>${msg}${why}
+            ${!wide && extra ? `<div class="tool-extra">${extra}</div>` : ""}
+          </div>
         </div>
         <div class="tool-side">${state}<div class="tool-actions">${action}</div></div>
       </div>
@@ -521,7 +575,7 @@ function gpuPanel() {
     note = "Transcripts run on the processor. If you have one, updating the NVIDIA driver usually fixes this.";
   } else if (g.libs && g.verified) {
     text = `${card} · ready`;
-    note = "Much faster than the processor. If the graphics card ever fails, V.A.L finishes the job on the processor.";
+    note = "Much faster than the processor. If the graphics card ever fails, Guinevere finishes the job on the processor.";
     button = `<button class="btn small ghost" data-gpu="remove" title="Delete NVIDIA's libraries (${esc(g.size)}) from ${esc(g.folder)}">Remove libraries</button>`;
   } else {
     light = "bad";
@@ -585,11 +639,11 @@ function renderStatusDot() {
   const works = (r) => r.status === "up_to_date" || (r.status === "error" && !!r.installed);
   const bad = rs.filter((r) => !works(r));
   const sum = !rs.length ? "Not checked" : bad.length ? `${bad.length} need${bad.length === 1 ? "s" : ""} attention` : "All up to date";
-  $("#toolsSum").textContent = sum;
-  $("#toolsSumDot").className = "tl-dot" + (!rs.length ? " idle" : bad.length ? " bad" : "");
-  const open = !!S.settings.sidebar_tools_open;
-  $("#toolsToggle").setAttribute("aria-expanded", String(open));
-  $("#sideTools").hidden = !open;
+  const dot = $("#railToolsDot");
+  dot.className = "tdot" + (!rs.length ? "" : bad.length ? " bad" : " ok");
+  $("#railTools").dataset.tip = `Tools: ${sum.toLowerCase()}`;
+  $("#railTools").setAttribute("aria-label", `Tools: ${sum.toLowerCase()}`);
+  if (!$("#sideTools")) return;
   const short = (v) => String(v || "").split(/[\s-]/)[0].slice(0, 14);
   $("#sideTools").innerHTML = rs.length ? rs.map((r) => {
     const ok = works(r);
@@ -600,10 +654,6 @@ function renderStatusDot() {
     const hint = ok ? (r.status === "error" ? `${name} ${r.installed} works. Couldn't check for a newer version just now` : `${name} ${r.installed} is up to date`) : `${name}: ${r.status_text || ver}. Open Settings to fix it`;
     return `<button class="tool-line${ok ? "" : " bad"}" data-goto="settings" title="${esc(hint)}"><span class="tl-dot" aria-hidden="true"></span><span class="tl-n">${esc(name)}</span><span class="tl-v">${esc(ver)}</span></button>`;
   }).join("") : `<button class="tool-line idle" data-goto="settings" title="Check for updates in Settings"><span class="tl-dot" aria-hidden="true"></span><span class="tl-n">Check in Settings</span></button>`;
-  const dot = $("#railToolsDot");
-  dot.className = "tdot" + (!rs.length ? "" : bad.length ? " bad" : " ok");
-  $("#railTools").dataset.tip = `Tools: ${sum.toLowerCase()}`;
-  $("#railTools").setAttribute("aria-label", `Tools: ${sum.toLowerCase()}`);
 }
 
 async function checkTools() {
@@ -617,7 +667,7 @@ async function checkTools() {
 
 /* ------------------------------------------------------------------ polling */
 /* Polling adapts to what's happening: every 0.4 s while something is downloading,
-   splitting or updating, every 1.5 s when idle, every 5 s while V.A.L is minimised.
+   splitting or updating, every 1.5 s when idle, every 5 s while Guinevere is minimised.
    A new request is never sent while the previous one is still waiting. */
 const POLL = { timer: null, inflight: false, busy: false };
 function isBusy(res) {
@@ -627,7 +677,9 @@ function isBusy(res) {
     || Object.keys(res.activity || {}).length > 0 || !!(res.model_dl && res.model_dl.active)
     || !!(res.share && (res.share.busy || res.share.ask || res.share.searching || res.share.starting))
     || (res.extractor || []).some((j) => ["queued", "preparing", "reading"].includes(j.state))
-    || !!S.dropWait;
+    || !!S.dropWait
+    || (res.pages || []).some((j) => j.state === "Saving") || (res.papers_dl || []).some((j) => j.state === "Downloading")
+    || !!(res.gpt && (res.gpt.signing_in || Object.keys(res.gpt.busy || {}).length));
 }
 function schedulePoll(ms) {
   clearTimeout(POLL.timer);
@@ -655,9 +707,10 @@ async function poll() {
   if (res.dropped) handleVideoResult(res.dropped);
   if (res.project_files && res.project_files.length && window.PJ) PJ.addFiles(res.project_files);
   if (res.extractor && window.EX) EX.onJobs(res.extractor);
+  if (window.MORE) MORE.onPoll(res);
   if (res.extractor_errors && res.extractor_errors.length) { dzIdle($("#exDrop")); toast(res.extractor_errors.join(" "), 6000); }
   if (res.log.length) {
-    res.log.forEach((l) => console.log(`[V.A.L ${l.time}] ${l.text}`));   // visible with python main.py --debug
+    res.log.forEach((l) => console.log(`[Guinevere ${l.time}] ${l.text}`));   // visible with python main.py --debug
     S.logSeq = res.log[res.log.length - 1].seq;
   }
   if (res.last_checked !== undefined && res.last_checked !== S.settings.last_checked) {
@@ -698,20 +751,10 @@ function wire() {
   wireShare();
   $$(".nav-item[data-page]").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.page)));
   $$(".share-vis").forEach((b) => b.addEventListener("click", toggleVisible));
-  $("#sideTools").addEventListener("click", (e) => { if (e.target.closest("[data-goto]")) navigate("settings"); });
-  $("#toolsToggle").addEventListener("click", () => {
-    S.settings.sidebar_tools_open = !S.settings.sidebar_tools_open;
-    renderStatusDot();
-    call("set_setting", "sidebar_tools_open", S.settings.sidebar_tools_open);
+  $("#railTools").addEventListener("click", () => { S.settings.settings_section = "tl"; navigate("settings"); });
+  $("#crumbRoot").addEventListener("click", () => {
+    if (CRUMB.root) { const back = CRUMB.root; setCrumb(); back(); } else navigate("downloader");
   });
-  $("#railTools").addEventListener("click", () => navigate("settings"));
-  const side = (collapsed) => {
-    document.body.classList.toggle("side-collapsed", collapsed);
-    $("#tip").hidden = true;
-    if (S.api) call("set_setting", "sidebar_collapsed", collapsed);
-  };
-  $("#sideCollapse").addEventListener("click", () => side(true));
-  $("#sideExpand").addEventListener("click", () => side(false));
   $("#linkForm").addEventListener("submit", (e) => { e.preventDefault(); lookUp(); });
   $("#pasteBtn").addEventListener("click", async () => {
     let text = "";
@@ -761,6 +804,7 @@ function wire() {
       else if (k === "shtext") $("#shTextOverlay").hidden = true;
       else if (k === "ship") $("#shIpOverlay").hidden = true;
       else if (k === "shpin") $("#shPinOverlay").hidden = true;
+      else if (k === "page") { if (window.PG) PG.close(); }
       else closeLookup();
     }
   });
@@ -772,6 +816,7 @@ function wire() {
     else if (!$("#shTextOverlay").hidden) $("#shTextOverlay").hidden = true;
     else if (!$("#shIpOverlay").hidden) $("#shIpOverlay").hidden = true;
     else if (!$("#shPinOverlay").hidden) $("#shPinOverlay").hidden = true;
+    else if (!$("#pageOverlay").hidden) { if (window.PG) PG.close(); }
     else if (!$("#clipOverlay").hidden) $("#clipOverlay").hidden = true;
     else if (!$("#splitOverlay").hidden) closeSplit();
     else if (!$("#lookupOverlay").hidden) closeLookup();
@@ -816,6 +861,21 @@ function wire() {
     call("set_setting", "settings_section", b.dataset.setSec);
   }));
   $("#openDataBtn").addEventListener("click", () => call("open_folder", "data"));
+  $("#openShFolderBtn").addEventListener("click", () => call("open_folder", "share"));
+  $("#browseDataBtn").addEventListener("click", async () => {
+    const r = await call("pick_data_folder");
+    if (r && r.ok) toast(r.restart ? `Data folder set to ${r.folder}. Restart Guinevere to use it.` : "That's already the data folder.", 6000);
+    else if (r && r.error) toast(r.error, 6000);
+  });
+  $("#setSearch").addEventListener("input", (e) => {
+    S.setQuery = e.target.value;
+    const first = setMatches(S.setQuery)[0];
+    if (S.setQuery.trim() && first && first !== S.settings.settings_section) {
+      S.settings.settings_section = first;
+      if (first === "tl") renderTools();
+    }
+    renderSections();
+  });
   const saveShare = async (key, value, msg) => {
     const r = await call("set_setting", key, value);
     if (r.ok) { S.settings = r.settings; renderSettings(); if (msg) toast(msg); }
@@ -1227,7 +1287,7 @@ function wireSplitter() {
   $("#dropzone").addEventListener("click", async () => {
     const dz = $("#dropzone");
     if (dz.classList.contains("busy")) return;
-    dzBusy(dz, "Choose a video…", "In the window that opened. V.A.L then reads its details.");
+    dzBusy(dz, "Choose a video…", "In the window that opened. Guinevere then reads its details.");
     handleVideoResult(await call("choose_video"));
     dzIdle(dz);
   });
@@ -1399,7 +1459,6 @@ function renderSideVis(d) {
     if (b.dataset.tip !== undefined) b.dataset.tip = text;
   });
   $$(".vis-text").forEach((t) => (t.textContent = text));
-  $("#headDevice").textContent = d.alias || "";
 }
 async function toggleVisible() {
   const on = !(SH.data && SH.data.visible);
@@ -1438,7 +1497,7 @@ function renderShare(d) {
   if (changed("devices", [d.devices, SH.device, d.visible])) {
     $("#shDevices").innerHTML = !d.visible
       ? '<div class="devempty">Switch on <b>Visible</b> above to find nearby devices.</div>'
-      : d.devices.length ? d.devices.map((x) => `<button class="devcard" data-dev="${esc(x.fp)}" aria-pressed="${x.fp === SH.device}" title="${esc(x.ip)}"><span class="ic">${x.phone ? ICON_PHONE : ICON_PC}</span><b>${esc(x.alias)}</b><small>${esc(x.model)}</small></button>`).join("")
+      : d.devices.length ? d.devices.map((x) => `<button class="devcard" data-dev="${esc(x.fp)}" aria-pressed="${x.fp === SH.device}" title="${esc(x.ip)}"><span class="ic">${x.phone ? ICON_PHONE : ICON_PC}</span><span class="dv-t"><b>${esc(x.alias)}</b><small>${esc(x.model)}</small></span>${x.fp === SH.device ? '<svg class="dv-tick" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ""}</button>`).join("")
         : '<div class="devempty">No devices yet. Open LocalSend on your phone or other computer.</div>';
   }
   if (changed("look", [d.visible, d.searching, d.ips])) {
@@ -1558,12 +1617,26 @@ function wireShare() {
     schedulePoll(0);
   });
   // text
-  $("#shTextBtn").addEventListener("click", () => {
-    const dev = SH.data && SH.data.devices.find((x) => x.fp === SH.device);
-    $("#shTextTo").textContent = dev ? `To ${dev.alias}` : "Pick a device on the Share page first.";
-    showError($("#shTextErr"), "");
-    $("#shTextOverlay").hidden = false;
-    $("#shText").focus();
+  // text: typed or pasted text becomes a Word file in "What to send"
+  const textBox = (open) => {
+    $("#shTextBox").hidden = !open;
+    $("#shTextBtn").setAttribute("aria-expanded", String(open));
+    if (open) $("#shTextIn").focus(); else $("#shTextIn").value = "";
+    textHint();
+  };
+  const textHint = () => {
+    const t = $("#shTextIn").value.trim();
+    const name = t.split(/\s+/).slice(0, 5).join(" ").replace(/[\\/:*?"<>|]/g, "").slice(0, 40);
+    $("#shTextHint").textContent = t ? `Saved as ${name || "Text note"}.docx` : "Becomes a Word file in the list above";
+  };
+  $("#shTextBtn").addEventListener("click", () => textBox($("#shTextBox").hidden));
+  $("#shTextIn").addEventListener("input", textHint);
+  $("#shTextCancel").addEventListener("click", () => textBox(false));
+  $("#shTextAdd").addEventListener("click", async () => {
+    const r = await call("share_add_text", $("#shTextIn").value);
+    if (!r.ok) return toast(r.error || "Couldn't add that", 4000);
+    textBox(false);
+    applyState(r);
   });
   $("#shTextSend").addEventListener("click", async () => {
     const text = $("#shText").value;
@@ -1639,8 +1712,6 @@ async function start() {
   S.settings = init.settings || {};
   if (init.gpu) S.gpu = init.gpu;
   document.body.classList.toggle("lite", !!S.settings.reduce_effects);
-  document.body.classList.toggle("side-collapsed", !!S.settings.sidebar_collapsed);
-  $("#headDevice").textContent = S.settings.share_alias || "";
   S.models = init.models || [];
   S.tools = init.tools || {};
   const ui = S.settings.downloader || {};
@@ -1659,6 +1730,8 @@ async function start() {
     SP.mode = u.mode || SP.mode; SP.size = u.max_mb || SP.size; SP.save = u.save || SP.save;
   }
   renderStatusDot();
+  S.initData = init;
+  if (window.MORE) MORE.init(init);           // more.js may load after this runs; it starts itself then
   navigate(S.settings.last_page || "projects");
   onShare(await call("share_state"));
   poll();

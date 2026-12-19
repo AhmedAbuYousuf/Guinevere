@@ -170,7 +170,7 @@ class UpdatesSection(ttk.Frame):
     def update_component(self, key: str) -> None:
         row = self.rows[key]
         question = CONFIRM_BEFORE_INSTALL.get(key)
-        if question and not messagebox.askyesno("V.A.L", question, parent=self):
+        if question and not messagebox.askyesno("Guinevere", question, parent=self):
             return
 
         def work(progress):
@@ -192,7 +192,7 @@ class UpdatesSection(ttk.Frame):
         if not name:
             return
         size = dict((n, s) for n, s, _ in whisper_models.MODELS)[name]
-        if not messagebox.askyesno("V.A.L", f"Download the Whisper '{name}' model ({size})?", parent=self):
+        if not messagebox.askyesno("Guinevere", f"Download the Whisper '{name}' model ({size})?", parent=self):
             return
 
         def work(progress):
@@ -203,7 +203,7 @@ class UpdatesSection(ttk.Frame):
 
     def delete_model(self) -> None:
         name = self._selected_model()
-        if name and messagebox.askyesno("V.A.L", f"Delete the Whisper '{name}' model from this PC?", parent=self):
+        if name and messagebox.askyesno("Guinevere", f"Delete the Whisper '{name}' model from this PC?", parent=self):
             whisper_models.delete(name)
             self._refresh_models()
             self._log(f"Deleted Whisper '{name}' model.")
@@ -305,7 +305,7 @@ class UpdatesSection(ttk.Frame):
         self._log(msg)
         self._set_busy(False)
         if error:
-            messagebox.showerror("V.A.L", msg, parent=self)
+            messagebox.showerror("Guinevere", msg, parent=self)
 
     def _log(self, line: str) -> None:
         self.log.configure(state="normal")

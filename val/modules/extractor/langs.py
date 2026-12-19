@@ -1,6 +1,6 @@
 """Tesseract's language files ("traineddata"): which exist, which are on this PC, and downloading them.
 
-V.A.L keeps its own copies in <data>/tools/tessdata, downloaded from the official tesseract-ocr/tessdata
+Guinevere keeps its own copies in <data>/tools/tessdata, downloaded from the official tesseract-ocr/tessdata
 repository the first time a language is used. `osd` is the extra file that spots page rotation and script.
 """
 from __future__ import annotations

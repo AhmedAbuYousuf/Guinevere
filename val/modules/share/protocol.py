@@ -51,7 +51,7 @@ def _make_certificate(cert_file: Path, key_file: Path) -> None:
     from cryptography.x509.oid import NameOID
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "V.A.L LocalSend")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Guinevere LocalSend")])
     now = _dt.datetime.now(_dt.timezone.utc)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
             .serial_number(x509.random_serial_number())
@@ -85,7 +85,7 @@ def device_model() -> str:
 
 
 def default_alias() -> str:
-    name = socket.gethostname() or "V.A.L"
+    name = socket.gethostname() or "Guinevere"
     return name[:40]
 
 

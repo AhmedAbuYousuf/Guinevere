@@ -1,4 +1,4 @@
-"""V.A.L as a LocalSend device: receive files (with an Accept / Decline pop-up) and send files.
+"""Guinevere as a LocalSend device: receive files (with an Accept / Decline pop-up) and send files.
 
 Everything here runs on background threads. The UI reads `snapshot()` on its poll and calls the
 small methods below; nothing here ever blocks the window.

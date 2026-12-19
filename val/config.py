@@ -1,4 +1,4 @@
-"""Where V.A.L keeps its files, and its saved settings."""
+"""Where Guinevere keeps its files, and its saved settings."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ APP_NAME = "VAL"
 
 
 def project_root() -> Path:
-    """The folder V.A.L runs from: the one holding the main.py that was started (main.py sets
+    """The folder Guinevere runs from: the one holding the main.py that was started (main.py sets
     VAL_ROOT), else the folder above this package, or next to the .exe if packaged."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
@@ -21,8 +21,8 @@ def project_root() -> Path:
 
 
 def _home_override() -> tuple[Path | None, str]:
-    """VAL_HOME, unless it's left over from another place V.A.L used to live: a folder named
-    "data" next to a different V.A.L's main.py. Returns (folder or None, why it was ignored)."""
+    """VAL_HOME, unless it's left over from another place Guinevere used to live: a folder named
+    "data" next to a different Guinevere's main.py. Returns (folder or None, why it was ignored)."""
     env = os.environ.get("VAL_HOME")
     if not env:
         return None, ""
@@ -31,7 +31,7 @@ def _home_override() -> tuple[Path | None, str]:
         other = home.resolve().parent
         here = project_root()
         if home.name.lower() == "data" and (other / "main.py").exists() and other != here:
-            return None, (f"Ignoring VAL_HOME={env}: that's the data folder of V.A.L in {other}, "
+            return None, (f"Ignoring VAL_HOME={env}: that's the data folder of Guinevere in {other}, "
                           f"not this one in {here}. Remove the VAL_HOME setting to stop this message.")
     except OSError:
         pass
@@ -39,8 +39,8 @@ def _home_override() -> tuple[Path | None, str]:
 
 
 def pointer_file() -> Path:
-    """A note kept outside every V.A.L folder that says which data folder to use. It wins over
-    everything else, so it works whichever copy of V.A.L is started. Set it with
+    """A note kept outside every Guinevere folder that says which data folder to use. It wins over
+    everything else, so it works whichever copy of Guinevere is started. Set it with
     python main.py --data-folder "E:\\V.A.L\\data"   (and --data-folder reset to remove it)."""
     base = os.environ.get("APPDATA") or str(Path.home() / ".config")
     return Path(base) / APP_NAME / "data-folder.txt"
@@ -55,7 +55,7 @@ def _pointed_home() -> Path | None:
 
 
 def set_data_folder(path: str | None) -> Path | None:
-    """Remember `path` as V.A.L's data folder (None or "reset" forgets it). Returns the folder."""
+    """Remember `path` as Guinevere's data folder (None or "reset" forgets it). Returns the folder."""
     f = pointer_file()
     if not path or path.strip().lower() == "reset":
         try:
@@ -73,7 +73,7 @@ def set_data_folder(path: str | None) -> Path | None:
 
 
 def app_home() -> Path:
-    """V.A.L's data folder: the one set with --data-folder, else VAL_HOME, else <project>/data."""
+    """Guinevere's data folder: the one set with --data-folder, else VAL_HOME, else <project>/data."""
     home = _pointed_home()
     if home is None:
         override, _ = _home_override()
@@ -83,7 +83,7 @@ def app_home() -> Path:
 
 
 def keep_caches_in_data() -> Path:
-    """Send the caches of the tools V.A.L runs (pip, Deno, Hugging Face) to <data>/cache instead of
+    """Send the caches of the tools Guinevere runs (pip, Deno, Hugging Face) to <data>/cache instead of
     the C: drive. Set for this process, so everything it starts inherits it. A cache folder you've set
     yourself (PIP_CACHE_DIR, DENO_DIR, HF_HOME) is left alone."""
     cache = app_home() / "cache"
@@ -94,20 +94,20 @@ def keep_caches_in_data() -> Path:
 
 
 def report_location() -> None:
-    """Print where V.A.L is running from and which data folder it uses (shown in the console)."""
+    """Print where Guinevere is running from and which data folder it uses (shown in the console)."""
     _, ignored = _home_override()
     if ignored and not _pointed_home():
-        print("V.A.L:", ignored)
+        print("Guinevere:", ignored)
     src = (f"set with --data-folder, saved in {pointer_file()}" if _pointed_home() else
            "VAL_HOME" if os.environ.get("VAL_HOME") and not ignored else "this folder")
-    print(f"V.A.L: running from {project_root()}")
-    print(f"V.A.L: code from {Path(__file__).resolve().parent.parent}")
-    print(f"V.A.L: data folder {app_home()} ({src})")
-    print(f"V.A.L: caches in {os.environ.get('PIP_CACHE_DIR', '?')}, {os.environ.get('DENO_DIR', '?')}")
+    print(f"Guinevere: running from {project_root()}")
+    print(f"Guinevere: code from {Path(__file__).resolve().parent.parent}")
+    print(f"Guinevere: data folder {app_home()} ({src})")
+    print(f"Guinevere: caches in {os.environ.get('PIP_CACHE_DIR', '?')}, {os.environ.get('DENO_DIR', '?')}")
 
 
 def tools_dir() -> Path:
-    """Folder for V.A.L's own copies of deno and ffmpeg."""
+    """Folder for Guinevere's own copies of deno and ffmpeg."""
     p = app_home() / "tools" / "bin"
     p.mkdir(parents=True, exist_ok=True)
     return p

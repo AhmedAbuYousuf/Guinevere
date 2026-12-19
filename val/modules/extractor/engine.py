@@ -100,7 +100,7 @@ class Extractor:
                     if k in j:
                         setattr(job, k, j[k])
                 if job.state not in ("done", "failed", "cancelled"):
-                    job.state, job.error = "failed", "V.A.L was closed while this was being read. Read it again."
+                    job.state, job.error = "failed", "Guinevere was closed while this was being read. Read it again."
                 job.progress = 1.0 if job.state == "done" else 0.0
                 self._jobs[job.id] = job
             except (OSError, ValueError, KeyError):
@@ -123,7 +123,7 @@ class Extractor:
     def add_file(self, path: str, langs: list[str], auto: bool = True) -> dict:
         p = Path(path)
         if p.suffix.lower() not in IMAGE_EXT:
-            raise ValueError(f"{p.name} isn't an image V.A.L can read (JPG, PNG, WEBP, TIFF, BMP or GIF).")
+            raise ValueError(f"{p.name} isn't an image Guinevere can read (JPG, PNG, WEBP, TIFF, BMP or GIF).")
         if not p.exists():
             raise ValueError(f"{p.name} isn't there any more.")
         return self._add(p.name, lambda dest: shutil.copyfile(p, dest / ("source" + p.suffix.lower())), langs, auto)
