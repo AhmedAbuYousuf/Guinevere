@@ -58,3 +58,23 @@ def test_new_name_everywhere_but_real_paths():
         text = f.read_text(encoding="utf-8")
         leftover = text.replace("E:\\\\V.A.L", "").replace("E:\\V.A.L", "")
         assert "V.A.L" not in leftover, f
+
+
+def test_home_page_and_corner_card_actions():
+    """Dec 19: Home (one text bar) is the first rail icon and the start page; the corner card has Pause, Stop, Open folder."""
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[1] / "val" / "webui"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    assert 'id="page-home"' in html and 'data-page="home"' in html and "home.js" in html
+    assert html.index('data-page="home"') < html.index('data-page="projects"')
+    assert (web / "guinevere-icon.png").stat().st_size > 1000
+    app = (web / "app.js").read_text(encoding="utf-8")
+    assert 'navigate("home")' in app and 'home: "Home"' in app
+    home = (web / "home.js").read_text(encoding="utf-8")
+    assert "call(\"look_up\", url)" in home and "openLookup()" in home and "PG.open(url, true)" in home
+    assert "HM.started" in app and "HM.onJobs" in app
+    more = (web / "more.js").read_text(encoding="utf-8")
+    for act in ('"pause"', '"resume"', '"stop"', '"folder"'):
+        assert act in more
+    css = (web / "flat.css").read_text(encoding="utf-8")
+    assert "Starlight hover" in css and "--acc-hi-rgb" in css and ".gv-dock.home" in css

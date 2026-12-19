@@ -282,3 +282,100 @@ body.lite .gv-bar { box-shadow: none; }
 .gv-dock-x:hover { background: rgba(255,255,255,0.06); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .gv-spin, .gv-step[data-state="now"] .gv-step-ic, .gv-track.busy > i { animation: none; } }
 body.lite .gv-spin, body.lite .gv-step[data-state="now"] .gv-step-ic { animation-duration: 2.4s; }
+
+/* ================================================================== Dec 19 (evening): from the prototype */
+:root { --acc-hi-rgb: 220,205,252; }
+
+/* Starlight hover: a soft pale-lavender glow on the border of every button, field, card and row
+   (pop-ups and the corner card included), never a fill. Main buttons glow brighter, Stop/Delete glow pink. */
+.panel button, .overlay button, .gv-dock button, .panel input, .panel textarea, .panel select,
+.overlay input, .overlay textarea, .overlay select, .gv-photo, .gv-steps, .hm-bar, .hm-me, .pj-card, .dropzone {
+  transition: border-color .25s ease, box-shadow .25s ease, background-color .25s ease;
+}
+:is(.panel, .overlay) button:not(.primary):not(.main):not(.red):not(.danger):not(.gv-link):not(.nav-item):not([role=switch]):not(:disabled):hover,
+.gv-dock-x:hover, .gv-dock-act:hover, .gv-dock-head:hover, .devbtn:hover {
+  border-color: rgba(var(--acc-hi-rgb), 0.38) !important; box-shadow: 0 0 12px rgba(var(--acc-hi-rgb), 0.22) !important;
+}
+:is(.panel, .overlay) :is(.btn.primary, .vb.main, .hm-go):not(:disabled):hover {
+  box-shadow: 0 0 0 1px rgba(var(--acc-hi-rgb), 0.55), 0 0 18px rgba(var(--acc-hi-rgb), 0.40) !important;
+}
+:is(.panel, .overlay) :is(.btn.red, .vb.danger):not(:disabled):hover, .gv-dock-act.stop:hover {
+  border-color: rgba(255,160,185,0.45) !important; box-shadow: 0 0 12px rgba(255,141,168,0.20) !important;
+}
+:is(.panel, .overlay) button[role=switch]:hover { box-shadow: 0 0 0 1px rgba(var(--acc-hi-rgb), 0.40), 0 0 12px rgba(var(--acc-hi-rgb), 0.25) !important; }
+:is(.panel, .overlay) :is(input:not([type=checkbox]):not([type=radio]):not(.hm-in):not(.bare), textarea, select):hover,
+.vs-search:hover, .vs-field:hover, .hm-bar:hover {
+  border-color: rgba(var(--acc-hi-rgb), 0.34) !important; box-shadow: 0 0 12px rgba(var(--acc-hi-rgb), 0.16) !important;
+}
+.vs-search input:hover { border-color: transparent !important; box-shadow: none !important; }
+.gv-photo:hover, .pj-card:hover, .dropzone:hover {
+  border-color: rgba(var(--acc-hi-rgb), 0.34) !important; box-shadow: 0 0 0 1px rgba(var(--acc-hi-rgb), 0.05), 0 0 16px rgba(var(--acc-hi-rgb), 0.20) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel button, .overlay button, .gv-dock button, .panel input, .panel textarea, .panel select, .overlay input, .overlay textarea,
+  .overlay select, .gv-photo, .gv-steps, .hm-bar, .hm-me, .pj-card, .dropzone { transition: none !important; }
+}
+
+/* Settings: no big section title on the right; the description, then each group's name is the heading */
+.vs-head h2 { display: none !important; }
+.vs-head p { margin: 0 !important; }
+.vs-head { padding: 16px 0 4px !important; }
+.vs-group { margin: 22px 0 2px !important; padding: 0 0 10px !important; font-size: 16px !important; font-weight: 600 !important; color: #F4F4F5 !important; letter-spacing: -0.01em; }
+
+/* Faceclaims: copy every name at once */
+.gv-copy { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+.gv-copy[data-done="true"] { color: var(--acc-hi) !important; }
+.gv-pname { max-width: 100%; }
+
+/* The corner card sits in the content panel's bottom-right corner, with Pause, Stop and Open folder on each row */
+.gv-dock-row { flex-wrap: wrap; }
+.gv-dock-acts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 11px 58px; box-sizing: border-box; margin-top: -4px; }
+.gv-dock-act { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 8px; background: #1A1B1E;
+  border: 1px solid rgba(255,255,255,0.08); color: #C4C4CA; font: 500 12px var(--font); cursor: pointer; }
+.gv-dock-act:hover { color: var(--text); }
+.gv-dock-act.stop { color: #FF8DA8; border-color: rgba(240,71,110,0.28); }
+.gv-dock-act svg { flex: 0 0 auto; }
+.gv-dock, .gv-dock.lift { right: 17px; bottom: 17px; border-radius: 12px 0 15px 0 !important; border-right: 0 !important; border-bottom: 0 !important; box-shadow: 0 -10px 40px rgba(0,0,0,0.5) !important; }
+
+/* ================================================================== Home */
+.hm { display: flex; flex-direction: column; min-height: 100%; }
+.hm-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: calc(100vh - 220px); padding: 20px 0; }
+.hm-icon { width: 64px; height: 64px; border-radius: 16px; display: block; }
+.hm-hi { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; text-align: center; }
+.hm-sub { margin: -10px 0 4px; color: #9F9FA7; font-size: 16px; }
+.hm-bar { width: 100%; max-width: 720px; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 8px 8px 18px; box-sizing: border-box;
+  border-radius: 16px; background: #121316; border: 1px solid rgba(255,255,255,0.10); }
+.hm-bar:focus-within { border-color: rgba(var(--acc-rgb), 0.55) !important; }
+.hm-in { flex: 1; min-width: 0; min-height: 44px; background: transparent !important; border: 0 !important; outline: none; color: #F4F4F5; font: 400 16px var(--font); padding: 0 !important; box-shadow: none !important; }
+.hm-go { width: 44px; height: 44px; padding: 0 !important; border-radius: 12px !important; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.hm-hero .gv-chips { justify-content: center; }
+.hm-note { text-align: center; max-width: 520px; }
+.hm-thread { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-bottom: 20px; }
+.hm-top { display: flex; justify-content: center; }
+.hm-row { display: flex; gap: 12px; align-items: flex-start; }
+.hm-row.me { justify-content: flex-end; }
+.hm-me { max-width: 75%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: #2A2B30; color: #F4F4F5; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
+.hm-av { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.hm-av img { width: 30px; height: 30px; display: block; }
+.hm-g { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.hm-text { margin: 0; font-size: 14px; line-height: 1.55; color: #E4E4E7; user-select: text; }
+.hm-dockbar { position: sticky; bottom: 0; z-index: 4; width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 0 0; background: linear-gradient(180deg, rgba(26,27,30,0), var(--panel, #1A1B1E) 30%); }
+.hm-dockbar .hm-bar { max-width: none; }
+@media (max-width: 760px) { .gv-dock, .gv-dock.lift { right: 9px; bottom: 9px; } }
+
+/* ---- Dec 19 (7), user's prototype edit: a wider corner card; Pause, Stop and Open folder on the progress line.
+   On Home it's narrower (400 px) with icon-only buttons, and Home's bar and conversation stay clear of it. */
+.gv-dock { width: 560px; }
+.gv-dock-row { flex-wrap: nowrap; }
+.gv-dock-go { padding-right: 12px; }
+.gv-dock-x { order: 3; }
+.gv-dock-acts { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; padding: 0 12px 0 0; margin-top: 0; }
+.gv-dock.home { width: 400px; }
+.gv-dock.home .gv-dock-lbl { display: none; }
+.gv-dock.home .gv-dock-act { width: 30px; padding: 0; justify-content: center; }
+.hm-dockbar, .hm-thread { max-width: max(300px, min(760px, calc(100% - 800px))); }
+.hm-fetch { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: #C4C4CA; }
+.hm-card { max-width: 560px; padding: 12px 14px; border-radius: 12px; background: #121316; border: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; gap: 8px; }
+.hm-card-top { display: flex; gap: 10px; align-items: baseline; }
+.hm-card-top b { flex: 1; min-width: 0; }
+.hm-card-acts { display: flex; gap: 8px; margin-top: 4px; }

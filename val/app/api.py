@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -46,6 +47,17 @@ VIDEO_TYPES = ("Video files (*.mp4;*.mkv;*.mov;*.webm;*.m4v;*.avi;*.ts;*.flv;*.w
 VIDEO_QUALITY = {"Best available": "best", "2160p": "2160", "1440p": "1440", "1080p": "1080",
                  "720p": "720", "480p": "480"}
 AUDIO_QUALITY = {"Best": "best", "320 kbps": "320", "192 kbps": "192", "128 kbps": "128"}
+
+
+def user_name() -> str:
+    """The Windows account's name for Home's greeting ("Good morning, Nafee"); empty if it looks like a code."""
+    import getpass
+    try:
+        name = os.environ.get("USERNAME") or getpass.getuser()
+    except Exception:  # noqa: BLE001
+        return ""
+    name = re.split(r"[\s._-]+", str(name).strip())[0] if name else ""
+    return name[:1].upper() + name[1:] if name.isalpha() and len(name) <= 24 else ""
 
 
 def open_path(path: Path) -> None:
@@ -215,7 +227,8 @@ class Api(MoreApi):
     # ------------------------------------------------------------------ start-up
     def init(self) -> dict:
         return {"settings": self._settings_dict(), "models": self.models(), "tools": self._tool_results,
-                "gpu": self.gpu_status(), "gpt": self.gpt_status(), "fc_saved": self.fc_saved()}
+                "gpu": self.gpu_status(), "gpt": self.gpt_status(), "fc_saved": self.fc_saved(),
+                "user_name": user_name()}
 
     # ------------------------------------------------------------------ settings
     def set_setting(self, key: str, value) -> dict:
@@ -382,17 +395,56 @@ class Api(MoreApi):
             if job.cancelled:
                 job.state, job.detail = JobState.CANCELLED, "Cancelled"
                 continue
+            if getattr(job, "paused", False):
+                continue
             downloads.run(job)
+            if getattr(job, "paused", False):
+                job.state, job.detail = JobState.PAUSED, "Paused"
+                continue
             self._say(f"{job.state.value}: {job.title}" + (f" — {job.detail}" if job.detail else ""))
 
     def cancel(self, job_id: int) -> None:
         job = self._jobs.get(int(job_id))
+        if job and job.state == JobState.PAUSED:
+            job.paused = False
+            job.state, job.detail = JobState.CANCELLED, "Cancelled"
+            return
         if job and job.state not in FINISHED:
             job.cancel()
             for w in self._download_pool:
                 w.cancel(job.id)
             if job.state == JobState.QUEUED:
                 job.state, job.detail = JobState.CANCELLED, "Cancelled"
+
+    def pause(self, job_id: int) -> dict:
+        """Stop a download for now. yt-dlp keeps the half-done .part file, so Resume carries on from there."""
+        job = self._jobs.get(int(job_id))
+        if not job or job.state in FINISHED or job.state == JobState.PAUSED:
+            return {"ok": False}
+        job.paused = True
+        if job.state == JobState.QUEUED:
+            job.state, job.detail = JobState.PAUSED, "Paused"
+        else:
+            job.cancel()
+            for w in self._download_pool:
+                w.cancel(job.id)
+        return {"ok": True}
+
+    def resume(self, job_id: int) -> dict:
+        job = self._jobs.get(int(job_id))
+        if not job or job.state != JobState.PAUSED:
+            return {"ok": False}
+        job.paused = False
+        job.cancel_event = threading.Event()
+        job.state, job.detail, job.fraction = JobState.QUEUED, "Waiting its turn", job.fraction or 0.0
+        self._work.put(job)
+        return {"ok": True}
+
+    def show_folder(self, which: str) -> None:
+        """Open the folder a module saves into (the corner card's Open folder)."""
+        sub = {"dl": "Downloader", "pg": "Pages", "sp": "Splitter", "pp": "Papers", "sh": "LocalSend"}.get(which)
+        if sub:
+            open_path(download_dir(self._settings, sub))
 
     def clear_finished(self) -> None:
         with self._lock:

@@ -1,6 +1,8 @@
 # Guinevere
 
-A personal assistant desktop app (Python core, web UI in a pywebview window). Modules: Projects (kanban boards), Downloader, Splitter, Share (LocalSend) and Extractor (text from images).
+A personal assistant desktop app (Python core, web UI in a pywebview window). It opens on **Home**, one text bar;
+the modules are Projects (kanban boards), Downloader, Splitter, Share (LocalSend), Extractor (text from images),
+Papers and Faceclaims.
 
 ## Run it
 
@@ -19,6 +21,18 @@ The sidebar's **Tools** list (under Settings) shows a green light for each tool 
 
 On first run open **Settings**, press **Check all**, and install Deno and ffmpeg
 (plus a Whisper model from Whisper's **Models** menu if you want transcripts).
+
+## Home
+Guinevere opens here: her icon, a greeting with your Windows name, and one text bar. For now it follows a few plain
+rules (no ChatGPT needed):
+- **Paste a link** (with or without words around it) and press Enter: you stay on Home while Guinevere says
+  "Fetching the video…", then the Downloader's usual pop-up opens over Home (the playlist picker for playlists).
+  Words like *audio*, *song*, *mp3* or *podcast* start it on *Audio only*. After **Download**, a progress card in the
+  conversation follows it, with **Open Downloader** and **Stop**. A link with no video offers **Save this page**.
+- **"save this page" + a link** offers the Save page pop-up.
+- **"open projects"**, **"show my downloads"**, **"go to settings"**: opens that module. Naming a module without
+  "open" offers a button instead.
+- Anything else gets a short "here's what I can do" with shortcuts. **New conversation** clears the chat.
 
 ## Projects
 
@@ -168,8 +182,14 @@ marked with "~". Star a person to keep them under **Saved**.
   the amount is known, sliding when it can't be, such as while ChatGPT is thinking), and Faceclaims and
   Suggest cut points as steps ("Checking each name on Wikidata · 5 of 20", "Transcribing with Whisper · 34% · 3:12
   left"), each with a **Stop** button.
-- **The corner card** (bottom right) lists what's running on other pages, with progress. Click an item to go there;
-  click its header to fold it. Finished items stay with "Done" (or "Failed") until you dismiss them.
+- **The corner card** (tucked into the bottom-right corner of the page) lists what's running on other pages, with
+  progress (560 px wide; on Home 400 px with icon-only buttons, and Home's text bar keeps clear of it). Each item has
+  **Stop** on the same line as its progress, downloads also **Pause** / **Resume** (yt-dlp keeps the half-done file, so it
+  carries on where it stopped), and downloads, splits, saved pages and papers have **Open folder**. Click an item to
+  go there; click the header to fold it. Finished items stay ("Done", "Failed", "Stopped") until you dismiss them.
+  The card hides while a pop-up is open. A paused download shows **Resume** in the Downloader's queue too.
+- **Hover:** buttons, fields, cards and rows get a soft lavender glow on the border (brighter on main buttons, pink
+  on Stop), never a fill.
 - **The ding:** when something finishes while you're on another page, Windows plays a soft two-note sound.
   Settings > General > *Sound when something finishes* turns it off; **Play** lets you hear it.
 
@@ -242,7 +262,8 @@ val/app/window.py                    opens the pywebview window
 val/app/api.py                       the Python API the web UI calls (window.pywebview.api.*)
 val/webui/                           the UI, no build step: index.html, app.css + matte.css + guinevere.css + flat.css
                                      (flat.css is the current look), app.js, projects.js (boards), extractor.js,
-                                     more.js (Save page, Papers, Faceclaims, ChatGPT)
+                                     home.js (Home's text bar and rules), more.js (Save page, Papers, Faceclaims,
+                                     ChatGPT, the corner card)
 val/modules/webpage/                 Save page: extract.py (main text and pictures), save.py (folder, Word file)
 val/modules/papers/openalex.py       Papers: search, free-copy links, PDF downloads
 val/modules/chatgpt/                 auth.py (Sign in with ChatGPT), client.py (Responses stream), tasks.py

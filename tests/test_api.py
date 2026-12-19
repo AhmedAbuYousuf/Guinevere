@@ -221,3 +221,44 @@ def test_model_download_progress_and_failure(monkeypatch):
     assert not r["ok"] and r["error"] == "Connection reset by peer"
     assert a.poll()["model_dl"]["error"] == "Connection reset by peer"
     assert not whisper_models.model_path("base").exists()      # partial download cleaned up
+
+
+def _bare_job(a, state):
+    from val.modules.downloader.engine import Job, JobState
+    from val.modules.downloader.options import DownloadOptions
+    j = Job(url="https://youtu.be/abc", title="Clip", options=DownloadOptions(output_dir=str(config.app_home() / "dl")))
+    j.state = getattr(JobState, state)
+    with a._lock:
+        a._jobs[j.id] = j
+        a._order.append(j.id)
+    return j
+
+
+def test_pause_resume_and_stop(monkeypatch):
+    """The corner card's Pause/Resume: pausing stops yt-dlp (its .part file stays), Resume queues the job again."""
+    fake_ytdlp(monkeypatch)
+    a = api_mod.Api()
+    j = _bare_job(a, "QUEUED")
+    assert a.pause(j.id)["ok"] and j.state.name == "PAUSED" and j.paused
+    assert [x for x in a.poll()["jobs"] if x["id"] == j.id][0]["state"] == "paused"
+    assert not a.pause(j.id)["ok"]                      # already paused
+    assert a.resume(j.id)["ok"] and not j.paused and not j.cancelled
+    assert wait_done(a)[0]["state"] == "done"
+    assert not a.resume(j.id)["ok"]                     # only paused jobs resume
+
+    r = _bare_job(a, "RUNNING")                         # pausing a running job stops it for now
+    assert a.pause(r.id)["ok"] and r.cancelled and r.paused
+    p = _bare_job(a, "QUEUED")
+    a.pause(p.id)
+    a.cancel(p.id)                                      # Stop on a paused job ends it
+    assert p.state.name == "CANCELLED" and not p.paused
+
+
+def test_user_name_for_the_greeting(monkeypatch):
+    monkeypatch.setenv("USERNAME", "nafee")
+    assert api_mod.user_name() == "Nafee"
+    monkeypatch.setenv("USERNAME", "user_1234")
+    assert api_mod.user_name() == "User"
+    monkeypatch.setenv("USERNAME", "x9f2k")
+    assert api_mod.user_name() == ""
+    assert "user_name" in api_mod.Api().init()

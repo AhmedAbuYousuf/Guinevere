@@ -60,7 +60,7 @@ async function call(name, ...args) {
 function bgImg(url) { return url ? `background-image:url('${esc(url)}')` : ""; }
 
 /* ------------------------------------------------------------------ navigation */
-const PAGE_NAMES = { projects: "Projects", downloader: "Downloader", splitter: "Splitter", share: "Share", extractor: "Extractor", papers: "Papers", faceclaims: "Faceclaims", settings: "Settings" };
+const PAGE_NAMES = { home: "Home", projects: "Projects", downloader: "Downloader", splitter: "Splitter", share: "Share", extractor: "Extractor", papers: "Papers", faceclaims: "Faceclaims", settings: "Settings" };
 const CRUMB = { root: null, tags: { share: "LocalSend", extractor: "Runs on this PC", papers: "Free, legal copies", faceclaims: "Uses ChatGPT" } };
 /* The bar across the top: "Guinevere › Downloader", or "Projects › Board name" inside a board.
    Modules call setCrumb(text, back) for a page inside a page, and setCrumb() to undo it. */
@@ -76,7 +76,7 @@ function setCrumbTag(text) {
   t.hidden = !text;
 }
 function navigate(page) {
-  if (!PAGE_NAMES[page]) page = "projects";
+  if (!PAGE_NAMES[page]) page = "home";
   $$(".nav-item[data-page]").forEach((b) => {
     const on = b.dataset.page === page;
     b.classList.toggle("active", on);
@@ -89,6 +89,7 @@ function navigate(page) {
   setCrumb();
   if (page === "downloader" && S.jobsData) setCrumbTag(queueTag(S.jobsData));
   call("set_page", page);                    // so a file dropped on the window goes to this page's module
+  if (page === "home" && window.HM) HM.show();
   if (page === "projects" && window.PJ) PJ.show();
   if (page === "extractor" && window.EX) EX.show();
   if (page === "downloader" && S.jobsData) renderQueue(S.jobsData);
@@ -233,7 +234,8 @@ async function startDownload() {
   if (!res.ok) { showError($("#dlError"), res.error); return; }
   closeLookup();
   $("#url").value = "";
-  toast("Added to the queue");
+  if (S.page === "home" && window.HM) HM.started(res.job_id, S.info, req.selected ? req.selected.length : 0);
+  else toast("Added to the queue");
   poll();
 }
 
@@ -333,6 +335,7 @@ function jobView(j) {
 
 function renderQueue(jobs) {
   S.jobsData = jobs;
+  if (window.HM) HM.onJobs(jobs);
   const active = jobs.filter((j) => j.state === "queued" || LIVE.includes(j.state)).length;
   $("#queueChip").hidden = !active;
   $("#queueCount").textContent = `${active} in queue`;
@@ -353,8 +356,9 @@ function renderQueue(jobs) {
         if (j.has_files) actions.push(`<button class="btn green" data-show="${j.id}">Show file</button>`);
         if (j.state === "failed") actions.push(`<button class="btn red" data-why="${j.id}">Why did it fail?</button>`);
         else if (j.state === "done" && j.error) actions.push(`<button class="btn red" data-why="${j.id}">What failed?</button>`);
-        if (j.state === "queued" || v.live) actions.push(`<button class="btn red icon" data-cancel="${j.id}" aria-label="Cancel">${ICON.x}</button>`);
-        const chip = { done: "e", failed: "c", cancelled: "", queued: "" }[j.state] ?? "w";
+        if (j.state === "paused") actions.push(`<button class="btn small" data-resume="${j.id}">Resume</button>`);
+        if (j.state === "queued" || j.state === "paused" || v.live) actions.push(`<button class="btn red icon" data-cancel="${j.id}" aria-label="Cancel">${ICON.x}</button>`);
+        const chip = { done: "e", failed: "c", cancelled: "", queued: "", paused: "" }[j.state] ?? "w";
         const items = j.is_playlist && v.open ? `<div class="job-items">${j.items.map((it) => `
           <div class="job-item"><span class="dot"></span><span class="n">${it.index}</span><span class="t">${esc(it.title)}</span><span class="s"></span></div>`).join("")}</div>` : "";
         return `<div class="job ${stateClass(j)}">
@@ -753,7 +757,7 @@ function wire() {
   $$(".share-vis").forEach((b) => b.addEventListener("click", toggleVisible));
   $("#railTools").addEventListener("click", () => { S.settings.settings_section = "tl"; navigate("settings"); });
   $("#crumbRoot").addEventListener("click", () => {
-    if (CRUMB.root) { const back = CRUMB.root; setCrumb(); back(); } else navigate("downloader");
+    if (CRUMB.root) { const back = CRUMB.root; setCrumb(); back(); } else navigate("home");
   });
   $("#linkForm").addEventListener("submit", (e) => { e.preventDefault(); lookUp(); });
   $("#pasteBtn").addEventListener("click", async () => {
@@ -770,6 +774,7 @@ function wire() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.cancel) { await call("cancel", Number(b.dataset.cancel)); poll(); }
+    else if (b.dataset.resume) { await call("resume", Number(b.dataset.resume)); poll(); }
     else if (b.dataset.show) call("show_file", Number(b.dataset.show));
     else if (b.dataset.why) { const id = Number(b.dataset.why); S.showError.has(id) ? S.showError.delete(id) : S.showError.add(id); renderQueue(S.jobsData || []); }
     else if (b.dataset.expand) { const id = Number(b.dataset.expand); S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); renderQueue(S.jobsData || []); }
@@ -1732,7 +1737,7 @@ async function start() {
   renderStatusDot();
   S.initData = init;
   if (window.MORE) MORE.init(init);           // more.js may load after this runs; it starts itself then
-  navigate(S.settings.last_page || "projects");
+  navigate("home");                          // Home (one text bar) is where Guinevere opens
   onShare(await call("share_state"));
   poll();
   pollLoop();

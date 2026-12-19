@@ -38,52 +38,73 @@ const DOCK = (() => {
     faceclaims: "M11 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM3.5 21a7.5 7.5 0 0 1 13.5-4.5M19 13v6M16 16h6",
     projects: "M3.5 4.5h5v15h-5zM10 4.5h5v9h-5zM16.5 4.5h4v12h-4z", settings: "M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.4-.4-2.6z",
   };
+  const ACT = {
+    pause: "M9 5.5v13M15 5.5v13", resume: "M8 5.5v13l10-6.5z",
+    folder: "M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z",
+  };
+  const FOLDER = { dl: 1, pg: 1, sp: 1, pp: 1 };            // kinds whose results land in a folder
   const LIVE_DL = ["running", "downloading", "processing", "transcribing", "starting", "converting", "merging"];
-  const D = { live: new Map(), done: [], open: true, prev: null, sig: "" };
+  const D = { live: new Map(), done: [], open: true, prev: null, sig: "", stopping: new Set(), opened: new Set() };
 
   function collect(res) {
     const out = new Map();
-    const add = (id, mod, title, detail, frac) => out.set(id, { id, page: PAGE[mod], title, detail: detail || "", frac: frac == null ? null : Math.max(0, Math.min(1, frac)) });
-    (res.jobs || []).forEach((j) => { if (j.state === "queued" || LIVE_DL.includes(j.state) || (typeof LIVE !== "undefined" && LIVE.includes(j.state)))
-      add("dl" + j.id, "dl", j.title + (j.label ? " · " + j.label : ""), j.state === "queued" ? "Waiting its turn" : j.detail || j.state_text, j.state === "queued" ? 0 : j.fraction); });
-    (res.splits || []).forEach((j) => { if (j.state === "queued" || j.state === "running") add("sp" + j.id, "sp", j.title + (j.label ? " · " + j.label : ""), j.detail || j.state_text, j.fraction); });
-    (res.pages || []).forEach((j) => { if (j.state === "Saving") add("pg" + j.id, "pg", (j.title || j.url) + " · web page", j.detail, j.frac); });
-    (res.papers_dl || []).forEach((j) => { if (j.state === "Downloading") add("pp" + j.id, "pp", `${j.topic} · ${j.count} PDF${j.count === 1 ? "" : "s"}`, `${j.done + j.failed.length} of ${j.count}${j.current ? " · " + j.current : ""}`, j.frac); });
-    (res.extractor || []).forEach((j) => { if (["queued", "preparing", "reading"].includes(j.state)) add("ex" + j.id, "ex", j.name, j.message || "Reading", j.progress); });
+    const add = (kind, rid, mod, title, detail, frac, extra) => out.set(kind + rid, { id: kind + rid, kind, rid, page: PAGE[mod], title, detail: detail || "",
+      frac: frac == null ? null : Math.max(0, Math.min(1, frac)), ...(extra || {}) });
+    (res.jobs || []).forEach((j) => {
+      const paused = j.state === "paused";
+      if (j.state === "queued" || paused || LIVE_DL.includes(j.state) || (typeof LIVE !== "undefined" && LIVE.includes(j.state)))
+        add("dl", j.id, "dl", j.title + (j.label ? " · " + j.label : ""), paused ? "Paused" : j.state === "queued" ? "Waiting its turn" : j.detail || j.state_text,
+          j.state === "queued" ? 0 : j.fraction, { paused, canPause: true });
+    });
+    (res.splits || []).forEach((j) => { if (j.state === "queued" || j.state === "running") add("sp", j.id, "sp", j.title + (j.label ? " · " + j.label : ""), j.detail || j.state_text, j.fraction); });
+    (res.pages || []).forEach((j) => { if (j.state === "Saving") add("pg", j.id, "pg", (j.title || j.url) + " · web page", j.detail, j.frac); });
+    (res.papers_dl || []).forEach((j) => { if (j.state === "Downloading") add("pp", j.id, "pp", `${j.topic} · ${j.count} PDF${j.count === 1 ? "" : "s"}`, `${j.done + j.failed.length} of ${j.count}${j.current ? " · " + j.current : ""}`, j.frac); });
+    (res.extractor || []).forEach((j) => { if (["queued", "preparing", "reading"].includes(j.state)) add("ex", j.id, "ex", j.name, j.message || "Reading", j.progress); });
     const g = res.gpt || {};
     Object.entries(g.busy || {}).forEach(([k, label]) => {
       const st = (g.steps || {})[k] || [], cur = st.find((x) => x[2] === "now");
-      add("gpt" + k, k, label, cur ? cur[0] + (cur[1] ? " · " + cur[1] : "") : "Waiting for ChatGPT", cur ? cur[3] : null);
+      add("gpt", k, k, label, cur ? cur[0] + (cur[1] ? " · " + cur[1] : "") : "Waiting for ChatGPT", cur ? cur[3] : null);
     });
-    Object.entries(res.activity || {}).forEach(([k, a]) => { if (a && a.text) add("tl" + k, "tl", "Tools: " + k, a.text, a.frac); });
+    Object.entries(res.activity || {}).forEach(([k, a]) => { if (a && a.text) add("tl", k, "tl", "Tools: " + k, a.text, a.frac); });
     return out;
   }
-  function outcome(id, res) {
-    const n = Number(id.replace(/^[a-z]+/, ""));
-    const find = (list) => (list || []).find((j) => j.id === n || String(j.id) === id.replace(/^[a-z]+/, ""));
-    if (id.startsWith("dl")) { const j = find(res.jobs); return j ? j.state : "done"; }
-    if (id.startsWith("sp")) { const j = find(res.splits); return j ? j.state : "done"; }
-    if (id.startsWith("pg")) { const j = find(res.pages); return j ? j.state.toLowerCase() : "done"; }
-    if (id.startsWith("pp")) { const j = find(res.papers_dl); return j ? j.state.toLowerCase() : "done"; }
-    if (id.startsWith("ex")) { const j = find(res.extractor); return j ? j.state : "done"; }
-    return "done";
+  function outcome(it, res) {
+    const find = (list) => (list || []).find((j) => String(j.id) === String(it.rid));
+    const list = { dl: res.jobs, sp: res.splits, pg: res.pages, pp: res.papers_dl, ex: res.extractor }[it.kind];
+    if (!list) return "done";
+    const j = find(list);
+    return j ? String(j.state).toLowerCase() : "done";
   }
   function onPoll(res) {
     const now = collect(res);
     if (D.prev) {
       for (const [id, it] of D.prev) {
         if (now.has(id)) continue;
-        const o = outcome(id, res);
-        if (o === "cancelled") continue;
+        const o = outcome(it, res), stopped = D.stopping.has(id);
+        D.stopping.delete(id);
+        if (o === "cancelled" && !stopped) continue;           // cancelled on its own page: nothing to report
         const failed = o === "failed";
         D.done = D.done.filter((d) => d.id !== id);
-        D.done.unshift({ ...it, done: true, failed, frac: 1, detail: failed ? "Failed · open to see why" : "Done" });
-        if (it.page !== S.page && S.settings.finish_sound !== false) call("play_ding");
+        D.done.unshift({ ...it, done: true, failed, stopped, paused: false, frac: 1,
+          detail: stopped ? "Stopped" : failed ? "Failed · open to see why" : "Done" });
+        if (!stopped && it.page !== S.page && S.settings.finish_sound !== false) call("play_ding");
       }
     }
     D.prev = now; D.live = now;
     D.done = D.done.slice(0, 8);
     render();
+  }
+  function popupOpen() {
+    return [...document.querySelectorAll(".overlay")].some((o) => !o.hidden && getComputedStyle(o).display !== "none");
+  }
+  function actsFor(it) {
+    const b = [];
+    const btn = (act, label, aria, icon, cls) => `<button class="gv-dock-act ${cls || ""}" data-dock-act="${act}" data-dock-id="${esc(it.id)}" aria-label="${esc(aria)}" title="${esc(label)}">${icon}<span class="gv-dock-lbl">${esc(label)}</span></button>`;
+    const svg = (d) => `<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+    if (!it.done && it.canPause) b.push(it.paused ? btn("resume", "Resume", "Resume " + it.title, svg(ACT.resume)) : btn("pause", "Pause", "Pause " + it.title, svg(ACT.pause)));
+    if (!it.done) b.push(btn("stop", "Stop", "Stop " + it.title, '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>', "stop"));
+    if (FOLDER[it.kind] && !it.stopped && !it.failed) b.push(btn("folder", D.opened.has(it.id) ? "Opened" : "Open folder", "Open the folder for " + it.title, svg(ACT.folder)));
+    return b.length ? `<div class="gv-dock-acts">${b.join("")}</div>` : "";
   }
   function render() {
     const box = $("#dock");
@@ -92,30 +113,61 @@ const DOCK = (() => {
     const live = [...D.live.values()].filter((it) => !here(it));
     const done = D.done.filter((it) => !here(it));
     const all = live.concat(done);
-    box.hidden = !all.length;
-    box.classList.toggle("lift", S.page === "papers" && !$("#ppBar").hidden);
-    if (!all.length) return;
-    const sig = JSON.stringify([all, D.open]);
+    box.classList.toggle("home", S.page === "home");   // narrower on Home, buttons become icons
+    const hide = !all.length || popupOpen();
+    if (box.hidden !== hide) box.hidden = hide;
+    if (hide) { D.sig = ""; return; }
+    const sig = JSON.stringify([all, D.open, [...D.opened]]);
     if (sig === D.sig) return;
     D.sig = sig;
-    $("#dockTitle").textContent = live.length ? `${live.length} running${done.length ? ` · ${done.length} done` : ""}` : `${done.length} done`;
-    $("#dockSpin").hidden = !live.length;
+    const paused = live.filter((it) => it.paused).length, running = live.length - paused;
+    $("#dockTitle").textContent = [running ? `${running} running` : "", paused ? `${paused} paused` : "", done.length ? `${done.length} done` : ""].filter(Boolean).join(" · ");
+    $("#dockSpin").hidden = !running;
     $("#dockHead").setAttribute("aria-expanded", String(D.open));
     $("#dockList").hidden = !D.open;
     $("#dockList").innerHTML = all.map((it) => {
-      const pct = it.done ? (it.failed ? "Failed" : "Done") : it.frac == null ? "" : Math.round(it.frac * 100) + "%";
-      return `<div class="gv-dock-row ${it.done ? (it.failed ? "failed" : "done") : ""}" role="listitem">
+      const pct = it.stopped ? "Stopped" : it.done ? (it.failed ? "Failed" : "Done") : it.paused ? "Paused" : it.frac == null ? "" : Math.round(it.frac * 100) + "%";
+      return `<div class="gv-dock-row ${it.done ? (it.failed || it.stopped ? "failed" : "done") : ""}" role="listitem">
         <button class="gv-dock-go" data-dock-go="${esc(it.id)}" title="Open ${esc(NAME[it.page] || "")}">
           <span class="gv-dock-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[it.page] || ICONS.downloader}"/></svg></span>
           <span class="gv-dock-txt"><span class="gv-dock-top"><b class="gv-ell">${esc(it.title)}</b><span class="gv-meta" style="font-variant-numeric:tabular-nums">${pct}</span></span>
-          ${it.done ? "" : `<span class="gv-track ${it.frac == null ? "busy" : ""}"><i style="--p:${Number(it.frac || 0).toFixed(3)}"></i></span>`}
+          ${it.done ? "" : `<span class="gv-track ${it.frac == null && !it.paused ? "busy" : ""}"><i style="--p:${Number(it.frac || 0).toFixed(3)}"></i></span>`}
           <span class="gv-meta gv-ell">${esc(NAME[it.page] || "")} · ${esc(it.detail)}</span></span>
-        </button>${it.done ? `<button class="gv-dock-x" data-dock-x="${esc(it.id)}" aria-label="Dismiss">${MI.x}</button>` : ""}</div>`;
+        </button>${it.done ? `<button class="gv-dock-x" data-dock-x="${esc(it.id)}" aria-label="Dismiss">${MI.x}</button>` : ""}${actsFor(it)}</div>`;
     }).join("");
+  }
+  async function act(kind, it) {
+    const k = it.kind, id = it.rid;
+    if (kind === "pause") await call("pause", Number(id));
+    else if (kind === "resume") await call("resume", Number(id));
+    else if (kind === "stop") {
+      D.stopping.add(it.id);
+      if (k === "dl") await call("cancel", Number(id));
+      else if (k === "sp") await call("cancel_split", Number(id));
+      else if (k === "pg") await call("page_cancel", Number(id));
+      else if (k === "pp") await call("papers_cancel", Number(id));
+      else if (k === "ex") await call("ex_cancel", String(id));
+      else if (k === "gpt") await call("gpt_stop", String(id));
+      else if (k === "tl") await call("cancel_update");
+    } else if (kind === "folder") {
+      if (k === "pg") call("page_show", Number(id));
+      else if (k === "pp") call("papers_show", Number(id));
+      else if (k === "dl" && it.done) call("show_file", Number(id));
+      else call("show_folder", k);
+      D.opened.add(it.id); D.sig = ""; render();
+      return;
+    }
+    if (typeof poll === "function") poll();
   }
   function wire() {
     $("#dockHead").addEventListener("click", () => { D.open = !D.open; D.sig = ""; render(); });
     $("#dockList").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-dock-act]");
+      if (a) {
+        const it = D.live.get(a.dataset.dockId) || D.done.find((d) => d.id === a.dataset.dockId);
+        if (it) act(a.dataset.dockAct, it);
+        return;
+      }
       const x = e.target.closest("[data-dock-x]");
       if (x) { D.done = D.done.filter((d) => d.id !== x.dataset.dockX); D.sig = ""; render(); return; }
       const g = e.target.closest("[data-dock-go]");
@@ -124,6 +176,9 @@ const DOCK = (() => {
       D.done = D.done.filter((d) => d.id !== g.dataset.dockGo);
       if (it) navigate(it.page);
     });
+    // hide while a pop-up is open, show again when it closes
+    const mo = new MutationObserver(() => render());
+    document.querySelectorAll(".overlay").forEach((o) => mo.observe(o, { attributes: true, attributeFilter: ["hidden", "class", "style"] }));
   }
   return { onPoll, render, wire };
 })();
@@ -657,7 +712,7 @@ const FC = (() => {
     return `<article class="gv-person" data-qid="${esc(p.wikidata)}" aria-label="${esc(p.name)}">
       <div class="gv-photo">${p.photo ? `<img src="${esc(p.photo)}" alt="Photo of ${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<span class="gv-initials" aria-hidden="true">${esc(initials)}</span>
         <button class="gv-star" aria-pressed="${saved}" aria-label="${saved ? "Remove " + esc(p.name) + " from saved" : "Save " + esc(p.name)}" data-fc-save>${MI.star}</button></div>
-      <div class="gv-pname">${esc(p.name)}</div>
+      <div class="gv-pname gv-ell" title="${esc(p.name)}">${esc(p.name)}</div>
       <div class="gv-meta">${p.age} · ${p.known_for ? "known for " + esc(p.known_for) : esc(p.description || "")}</div>
       <div class="gv-chips sm">${traits}</div>
       <button class="gv-link" data-fc-photos>See photos</button>
@@ -667,6 +722,8 @@ const FC = (() => {
     $("#fcResults").hidden = false;
     $("#fc-res").textContent = F.people.length ? `${F.people.length} match${F.people.length === 1 ? "" : "es"}` : "No matches";
     $("#fcSummary").textContent = F.crit;
+    const cp = $("#fcCopy");
+    cp.hidden = !F.people.length; cp.dataset.done = "false"; cp.lastElementChild.textContent = "Copy names"; cp.setAttribute("aria-label", "Copy all names as a list");
     $("#fcGrid").innerHTML = F.people.map((p) => card(p, F.saved)).join("")
       || `<div class="empty">ChatGPT's suggestions couldn't be confirmed as adult actors. Try a wider age range or fewer details.</div>`;
   }
@@ -685,6 +742,12 @@ const FC = (() => {
     });
     pick($("#fcGender"), "gender"); pick($("#fcAge"), "age"); pick($("#fcHair"), "hair", true); pick($("#fcEyes"), "eyes", true); pick($("#fcCount"), "count");
     $("#fcFind").addEventListener("click", find);
+    $("#fcCopy").addEventListener("click", async () => {
+      const r = await call("copy_text", F.people.map((p) => p.name).join("\n"));
+      if (r && r.ok === false) { toast("Couldn't copy the names"); return; }
+      const cp = $("#fcCopy");
+      cp.dataset.done = "true"; cp.lastElementChild.textContent = "Copied"; cp.setAttribute("aria-label", "All names copied");
+    });
     $("#fcSignBtn").addEventListener("click", () => {
       const g = MORE.gpt || {};
       if (g.signed_in && g.plan_usage) { S.settings.settings_section = "ai"; navigate("settings"); }

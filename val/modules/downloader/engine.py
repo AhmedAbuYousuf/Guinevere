@@ -137,6 +137,7 @@ class JobState(Enum):
     DONE = "Done"
     FAILED = "Failed"
     CANCELLED = "Cancelled"
+    PAUSED = "Paused"
 
 
 class Cancelled(Exception):
@@ -164,6 +165,7 @@ class Job:
     item_states: dict[int, str] = field(default_factory=dict)  # playlist index -> waiting/downloading/done/failed
     errors: list[str] = field(default_factory=list, repr=False)  # yt-dlp's own error messages for this job
     cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
+    paused: bool = False               # stopped by Pause: resumes from yt-dlp's .part file
 
     def snapshot(self) -> dict:
         """Plain data for the UI."""
